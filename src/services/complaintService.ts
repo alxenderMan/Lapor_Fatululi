@@ -18,14 +18,14 @@ export async function fetchComplaints(query?: string): Promise<ComplaintItem[]> 
   const data = await response.json();
 
   if (!response.ok) {
-    throw new Error(data.error || 'Gagal memuat data pengaduan dari database PostgreSQL.');
+    throw new Error(data.error || 'Gagal memuat data pengaduan masyarakat.');
   }
 
   return Array.isArray(data.items) ? (data.items as ComplaintItem[]) : [];
 }
 
 /**
- * Saves a general citizen complaint to the PostgreSQL database
+ * Saves a general citizen complaint
  * and returns the newly created ComplaintItem.
  */
 export async function saveComplaint(payload: CreateComplaintPayload): Promise<ComplaintItem> {
@@ -38,14 +38,14 @@ export async function saveComplaint(payload: CreateComplaintPayload): Promise<Co
   const data = await response.json();
 
   if (!response.ok || !data.complaint) {
-    throw new Error(data.error || 'Gagal menyimpan pengaduan warga ke database PostgreSQL.');
+    throw new Error(data.error || 'Gagal menyimpan pengaduan warga.');
   }
 
   return data.complaint as ComplaintItem;
 }
 
 /**
- * Saves a subsidy (kerosene / social aid) complaint to the PostgreSQL database
+ * Saves a subsidy (kerosene / social aid) complaint
  * and returns the newly created ComplaintItem.
  */
 export async function saveSubsidyComplaint(
@@ -70,7 +70,7 @@ export async function saveSubsidyComplaint(
 
 /**
  * Updates the status, referral agency, and mediation notes of an existing complaint
- * in the PostgreSQL database (requires authenticated Officer / Lurah role).
+ * (requires authenticated Officer / Lurah role).
  */
 export async function updateComplaintStatus(
   complaintId: number,
@@ -91,7 +91,7 @@ export async function updateComplaintStatus(
   const data = await response.json();
 
   if (!response.ok || !data.complaint) {
-    throw new Error(data.error || 'Gagal memperbarui status pengaduan di database PostgreSQL.');
+    throw new Error(data.error || 'Gagal memperbarui status pengaduan.');
   }
 
   return data.complaint as ComplaintItem;
@@ -162,7 +162,7 @@ export async function seedDummyData(): Promise<ComplaintItem[]> {
 
   const data = await response.json();
   if (!response.ok) {
-    throw new Error(data.error || 'Gagal memuat ulang data dummy testing.');
+    throw new Error(data.error || 'Gagal menyegarkan data pengaduan.');
   }
 
   return Array.isArray(data.items) ? (data.items as ComplaintItem[]) : [];
