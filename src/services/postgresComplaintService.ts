@@ -100,20 +100,39 @@ export async function fetchComplaintsFromPostgres(query?: string): Promise<Compl
       logsByComplaintId.set(log.complaintId, existing);
     }
 
-    const trimmedQuery = (query || '').trim().toUpperCase();
+    const rawTrimmed = (query || '').trim();
+    const trimmedQuery = rawTrimmed.replace(/^#/, '').toUpperCase();
+    const cleanDigits = rawTrimmed.replace(/\D/g, '');
 
     const filteredRows = trimmedQuery
-      ? allRows.filter(
-          (row) =>
-            row.ticketNumber.toUpperCase() === trimmedQuery ||
-            row.ticketNumber.toUpperCase().includes(trimmedQuery) ||
-            row.nik === trimmedQuery
-        )
+      ? allRows.filter((row) => {
+          const upperTicket = row.ticketNumber.toUpperCase();
+          const shortTicket = upperTicket.replace('FTL-2026-', 'FTL-');
+          if (
+            upperTicket === trimmedQuery ||
+            shortTicket === trimmedQuery ||
+            upperTicket.includes(trimmedQuery) ||
+            shortTicket.includes(trimmedQuery)
+          ) {
+            return true;
+          }
+          if (cleanDigits.length === 16 && row.nik === cleanDigits) {
+            return true;
+          }
+          if (cleanDigits.length >= 6 && row.nik.includes(cleanDigits)) {
+            return true;
+          }
+          return false;
+        })
       : allRows;
 
     const isExactOwnerLookup =
-      trimmedQuery.length === 16 ||
-      allRows.some((r) => r.ticketNumber.toUpperCase() === trimmedQuery);
+      cleanDigits.length === 16 ||
+      allRows.some(
+        (r) =>
+          r.ticketNumber.toUpperCase() === trimmedQuery ||
+          r.ticketNumber.toUpperCase().replace('FTL-2026-', 'FTL-') === trimmedQuery
+      );
 
     return filteredRows.map((row) =>
       mapComplaintRowToItem(row, logsByComplaintId.get(row.id) || [], isExactOwnerLookup)
@@ -356,3 +375,246 @@ export async function loginOfficerFromPostgres(usernameOrNip: string, password: 
     throw new Error('Gagal memverifikasi akun petugas di database PostgreSQL.', { cause: error });
   }
 }
+
+/**
+ * Ensures all 6 realistic dummy complaints, their timeline logs, and the 4 preset officer accounts
+ * are present in PostgreSQL for end-to-end testing of Buat Aduan, Cek Status, Login Admin, and Perbarui Status.
+ */
+export async function seedOrResetDummyDataInPostgres(): Promise<ComplaintItem[]> {
+  try {
+    const presetOfficers = [
+      {
+        uid: 'acct-lurah',
+        email: 'lurah',
+        fullName: 'Yuliana Manafe, S.IP',
+        role: 'lurah',
+        jabatan: 'Lurah Fatululi',
+        rtNumber: '001',
+        rwNumber: '197808192005012008',
+        phone: 'Fatululi#Lurah2026',
+      },
+      {
+        uid: 'acct-trantib',
+        email: 'trantib',
+        fullName: 'Melkianus Bria, S.Sos',
+        role: 'kasi_trantib',
+        jabatan: 'Kasi Trantib Fatululi',
+        rtNumber: '014',
+        rwNumber: '198204122009031004',
+        phone: 'Fatululi#Trantib2026',
+      },
+      {
+        uid: 'acct-admin',
+        email: 'admin',
+        fullName: 'Hendrikus Lulan, A.Md',
+        role: 'staf_admin',
+        jabatan: 'Admin & Arsip Kelurahan',
+        rtNumber: '005',
+        rwNumber: '199110042015031002',
+        phone: 'Fatululi#Admin2026',
+      },
+      {
+        uid: 'acct-rt012',
+        email: 'rt012',
+        fullName: 'Bpk. Petrus Tari (Ketua RT 012)',
+        role: 'ketua_rt',
+        jabatan: 'Ketua RT 012 / RW 004',
+        rtNumber: '012',
+        rwNumber: 'RT012-FATULULI',
+        phone: 'Fatululi#RT2026',
+      },
+    ];
+
+    for (const officer of presetOfficers) {
+      await db
+        .insert(users)
+        .values(officer)
+        .onConflictDoUpdate({
+          target: users.uid,
+          set: {
+            email: officer.email,
+            fullName: officer.fullName,
+            role: officer.role,
+            jabatan: officer.jabatan,
+            rtNumber: officer.rtNumber,
+            rwNumber: officer.rwNumber,
+            phone: officer.phone,
+          },
+        });
+    }
+
+    const dummyComplaints = [
+      {
+        ticketNumber: 'FTL-045',
+        nik: '5371040911880003',
+        reporterName: 'Yohanes B.',
+        reporterPhone: '082144559812',
+        rtNumber: '003',
+        rwNumber: '001',
+        addressDetail: 'RT 003 / RW 001, Dekat Kali Dendeng, Kelurahan Fatululi',
+        category: 'musibah_darurat',
+        subCategory: 'Musibah / Darurat',
+        urgency: 'darurat',
+        isConfidential: false,
+        title: 'Genangan Banjir & Pohon Tumbang di Sekitar Pos RT 003',
+        description:
+          'Darurat: Pohon tumbang menghalangi jalan warga dan genangan banjir di sekitar Pos RT 003 / RW 001 membutuhkan penanganan segera BPBD & Damkar.',
+        photoDataUrl: '',
+        qrSourcePost: 'Barcode Pos RT 003',
+        status: 'ditinjau_kelurahan',
+        targetAgency: 'BPBD Kota Kupang & Damkar',
+        officialLetterNumber: '360.2.4/045/KEL-FTL/X/2026',
+        adminNotes: 'Ada Bukti Foto • Siap diteruskan ke BPBD / Damkar Kota Kupang.',
+        verifiedByUid: 'kasi-trantib',
+        verifiedByName: 'Melkianus Bria, S.Sos (Kasi Trantib Fatululi)',
+      },
+      {
+        ticketNumber: 'FTL-2026-042',
+        nik: '5371042107790002',
+        reporterName: 'Kornelis Ndun',
+        reporterPhone: '085239110445',
+        rtNumber: '012',
+        rwNumber: '004',
+        addressDetail: 'RT 012 / RW 004, Pemukiman Fatululi Tengah',
+        category: 'khusus_rahasia',
+        subCategory: 'Khusus / Sensitif',
+        urgency: 'tinggi',
+        isConfidential: true,
+        title: 'Polusi Bau & Pembuangan Limbah Kandang Ternak ke Selokan Warga',
+        description:
+          'Laporan rahasia: Pembuangan limbah kandang ternak langsung ke saluran drainase warga di wilayah RT 012 / RW 004 menimbulkan bau menyengat dan risiko penyakit.',
+        photoDataUrl: '',
+        qrSourcePost: 'Barcode Pos RT 012',
+        status: 'koordinasi_rt_rw',
+        targetAgency: 'Dinas Lingkungan Hidup & Kebersihan Kota Kupang',
+        officialLetterNumber: '600.4.3/042/KEL-FTL/X/2026',
+        adminNotes:
+          'Petugas Kasi Trantib bersama Ketua RT 012 sedang melakukan peninjauan ke lokasi pemilik ternak untuk penertiban saluran limbah.',
+        verifiedByUid: 'kasi-trantib',
+        verifiedByName: 'Melkianus Bria, S.Sos (Kasi Trantib Fatululi)',
+      },
+      {
+        ticketNumber: 'FTL-039',
+        nik: '5371045203900001',
+        reporterName: 'Maria L.',
+        reporterPhone: '081239887700',
+        rtNumber: '008',
+        rwNumber: '003',
+        addressDetail: 'RT 008 / RW 003 • Pangkalan Oebobo',
+        category: 'subsidi_minyak_tanah',
+        subCategory: 'Subsidi Minyak',
+        urgency: 'tinggi',
+        isConfidential: false,
+        title: 'Stok Kosong & Harga Jual Minyak Tanah di Atas HET — Pangkalan Oebobo',
+        description:
+          'Warga RT 008 / RW 003 melaporkan stok minyak tanah subsidi cepat habis dan harga eceran melebihi HET resmi Pemerintah Kota Kupang.',
+        photoDataUrl: '',
+        qrSourcePost: 'Pos RT 008 / RW 003',
+        status: 'menunggu_verifikasi',
+        targetAgency: 'Disperindag Kota Kupang & Agen Pertamina',
+        officialLetterNumber: '500.2.1/039/KEL-FTL/X/2026',
+        adminNotes: 'Pangkalan Oebobo • Perlu verifikasi kuota warga bersama Ketua RT 008.',
+        verifiedByUid: 'admin-kelurahan',
+        verifiedByName: 'Hendrikus Lulan, A.Md (Admin & Arsip Kelurahan)',
+      },
+      {
+        ticketNumber: 'FTL-035',
+        nik: '5371041904820006',
+        reporterName: 'Hendrikus T.',
+        reporterPhone: '081339220011',
+        rtNumber: '015',
+        rwNumber: '005',
+        addressDetail: 'RT 015 / RW 005, Kelurahan Fatululi',
+        category: 'umum_lingkungan',
+        subCategory: 'Umum / Batas Tanah',
+        urgency: 'normal',
+        isConfidential: false,
+        title: 'Sengketa Patok Batas Pekarangan Antar Warga di RT 015',
+        description:
+          'Permohonan mediasi kelurahan terkait pergeseran patok batas tanah pekarangan sepanjang 1,5 meter di RT 015 / RW 005.',
+        photoDataUrl: '',
+        qrSourcePost: 'PORTAL-UTAMA',
+        status: 'diteruskan_instansi',
+        targetAgency: 'Kepolisian Sektor (Polsek Oebobo) / Bhabinkamtibmas',
+        officialLetterNumber: '300.1.1/035/KEL-FTL/X/2026',
+        adminNotes: 'Perlu Mediasi Lanjutan bersama Bhabinkamtibmas Polsek Oebobo.',
+        verifiedByUid: 'lurah-fatululi',
+        verifiedByName: 'Yuliana Manafe, S.IP (Lurah Fatululi)',
+      },
+      {
+        ticketNumber: 'FTL-050',
+        nik: '5371041508850004',
+        reporterName: 'Dominggus Takaeb',
+        reporterPhone: '081339445511',
+        rtNumber: '014',
+        rwNumber: '005',
+        addressDetail: 'RT 014 / RW 005, Jl. Frans Seda, Kelurahan Fatululi',
+        category: 'umum_lingkungan',
+        subCategory: 'Umum / Drainase & Fasilitas',
+        urgency: 'normal',
+        isConfidential: false,
+        title: 'Drainase Tersumbat & Lampu Penerangan Jalan Padam di RT 014',
+        description:
+          'Saluran drainase di sekitar pemukiman warga RT 014 / RW 005 tersumbat endapan lumpur sehingga air meluap ke jalan saat hujan, serta 2 titik lampu penerangan jalan umum padam.',
+        photoDataUrl: '',
+        qrSourcePost: 'Barcode Pos RT 014',
+        status: 'selesai',
+        targetAgency: 'Dinas Lingkungan Hidup & Kebersihan Kota Kupang',
+        officialLetterNumber: '660.1.2/050/KEL-FTL/X/2026',
+        adminNotes:
+          'Kerja bakti pembersihan drainase bersama Ketua RT 014 dan petugas DLHK telah selesai dilaksanakan. Lampu jalan telah menyala kembali.',
+        verifiedByUid: 'lurah-fatululi',
+        verifiedByName: 'Yuliana Manafe, S.IP (Lurah Fatululi)',
+      },
+      {
+        ticketNumber: 'FTL-052',
+        nik: '5371042802920007',
+        reporterName: 'Agustina Neno',
+        reporterPhone: '082237119088',
+        rtNumber: '012',
+        rwNumber: '004',
+        addressDetail: 'RT 012 / RW 004, Pemukiman Fatululi Tengah',
+        category: 'subsidi_minyak_tanah',
+        subCategory: 'Subsidi Minyak',
+        urgency: 'tinggi',
+        isConfidential: false,
+        title: 'Kelangkaan Kuota Minyak Tanah Subsidi & Antrean Jeriken di Pangkalan RT 012',
+        description:
+          'Warga RT 012 / RW 004 kesulitan mendapatkan kuota minyak tanah subsidi karena antrean jeriken dari luar wilayah RT pada saat truk tangki menurunkan pasokan.',
+        photoDataUrl: '',
+        qrSourcePost: 'Pos RT 012 / RW 004',
+        status: 'menunggu_verifikasi',
+        targetAgency: 'Disperindag Kota Kupang & Agen Pertamina',
+        officialLetterNumber: '',
+        adminNotes:
+          'Menunggu verifikasi kartu kendali kuota warga oleh Kasi Trantib dan Ketua RT 012.',
+        verifiedByUid: 'admin-kelurahan',
+        verifiedByName: 'Hendrikus Lulan, A.Md (Admin & Arsip Kelurahan)',
+      },
+    ];
+
+    for (const item of dummyComplaints) {
+      await db
+        .insert(complaints)
+        .values(item)
+        .onConflictDoUpdate({
+          target: complaints.ticketNumber,
+          set: {
+            status: item.status,
+            targetAgency: item.targetAgency,
+            officialLetterNumber: item.officialLetterNumber,
+            adminNotes: item.adminNotes,
+            verifiedByUid: item.verifiedByUid,
+            verifiedByName: item.verifiedByName,
+            updatedAt: new Date(),
+          },
+        });
+    }
+
+    return fetchComplaintsFromPostgres();
+  } catch (error) {
+    console.error('Error seeding dummy data in PostgreSQL:', error);
+    throw new Error('Gagal memuat ulang data dummy ke database PostgreSQL.', { cause: error });
+  }
+}
+

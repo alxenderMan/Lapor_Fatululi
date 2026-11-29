@@ -52,6 +52,7 @@ import {
   updateComplaintStatus,
   registerOfficerAccount,
   loginOfficerAccount,
+  seedDummyData,
 } from './services/complaintService.ts';
 
 interface ActiveOfficerSession {
@@ -116,6 +117,93 @@ const PRESET_OFFICER_ACCOUNTS: ActiveOfficerSession[] = [
     role: 'ketua_rt',
     nipOrCode: 'RT012-FATULULI',
     rtScope: '012',
+  },
+];
+
+const DUMMY_COMPLAINT_SCENARIOS = [
+  {
+    id: 'dummy-umum',
+    label: '1. Dummy Umum & Lingkungan',
+    category: 'umum_lingkungan',
+    nik: '5371041508850004',
+    name: 'Dominggus Takaeb',
+    phone: '081339445511',
+    rt: '014',
+    rw: '005',
+    title: 'Drainase Tersumbat & Lampu Jalan Padam di Gang Melati RT 014',
+    desc: 'Saluran drainase di depan pemukiman warga RT 014 / RW 005 tersumbat endapan lumpur dan sampah sehingga air meluap ke jalan saat hujan, serta 2 titik lampu penerangan jalan umum padam.',
+  },
+  {
+    id: 'dummy-rahasia',
+    label: '2. Dummy Khusus / Rahasia',
+    category: 'khusus_rahasia',
+    nik: '5371042107790002',
+    name: 'Kornelis Ndun',
+    phone: '085239110445',
+    rt: '012',
+    rw: '004',
+    title: 'Pembuangan Limbah Kandang & Gangguan Kebisingan Malam Hari',
+    desc: 'Laporan rahasia: Pembuangan limbah ternak langsung ke selokan warga di wilayah RT 012 / RW 004 menimbulkan bau menyengat serta gangguan kebisingan hingga larut malam.',
+  },
+  {
+    id: 'dummy-subsidi',
+    label: '3. Dummy Subsidi Minyak',
+    category: 'subsidi_minyak_tanah',
+    nik: '5371045203900001',
+    name: 'Maria L. Rihi',
+    phone: '081239887700',
+    rt: '008',
+    rw: '003',
+    title: 'Harga Minyak Tanah Melebihi HET & Kuota Warga Cepat Habis',
+    desc: 'Warga RT 008 / RW 003 melaporkan penjualan minyak tanah subsidi di atas Harga Eceran Tertinggi (HET) serta antrean jeriken yang belum tertib di pangkalan.',
+  },
+  {
+    id: 'dummy-darurat',
+    label: '4. Dummy Musibah / Darurat',
+    category: 'musibah_darurat',
+    nik: '5371040911880003',
+    name: 'Yohanes B. Uly',
+    phone: '082144559812',
+    rt: '003',
+    rw: '001',
+    title: 'Genangan Banjir & Pohon Tumbang Menghalangi Akses Jalan RT 003',
+    desc: 'Darurat: Pohon tumbang menghalangi jalan utama warga dan genangan banjir di sekitar Pos RT 003 / RW 001 membutuhkan penanganan segera BPBD / Damkar Kota Kupang.',
+  },
+];
+
+const DUMMY_NIK_SAMPLES = [
+  { nik: '5371040911880003', name: 'Yohanes B.', ticket: 'FTL-045', rt: '003' },
+  { nik: '5371042107790002', name: 'Kornelis Ndun (Rahasia)', ticket: 'FTL-2026-042', rt: '012' },
+  { nik: '5371045203900001', name: 'Maria L.', ticket: 'FTL-039', rt: '008' },
+  { nik: '5371041904820006', name: 'Hendrikus T.', ticket: 'FTL-035', rt: '015' },
+  { nik: '5371041508850004', name: 'Dominggus Takaeb', ticket: 'FTL-050', rt: '014' },
+  { nik: '5371042802920007', name: 'Agustina Neno', ticket: 'FTL-052', rt: '012' },
+];
+
+const PRESET_FOLLOWUP_NOTES = [
+  {
+    label: '2. Verifikasi Kelurahan',
+    status: 'ditinjau_kelurahan',
+    agency: 'Internal Kelurahan Fatululi / Mediasi RT-RW',
+    note: 'NIK & lokasi telah diverifikasi pegawai kelurahan, diteruskan kepada Ketua RT setempat untuk peninjauan awal.',
+  },
+  {
+    label: '3. Hasil Mediasi RT/RW',
+    status: 'koordinasi_rt_rw',
+    agency: 'Internal Kelurahan Fatululi / Mediasi RT-RW',
+    note: 'Telah dilaksanakan mediasi lapangan bersama Kasi Trantib dan Ketua RT/RW dengan kesepakatan penertiban dalam 3x24 jam.',
+  },
+  {
+    label: '4. Disposisi Instansi',
+    status: 'diteruskan_instansi',
+    agency: 'Kepolisian Sektor (Polsek Oebobo) / Bhabinkamtibmas',
+    note: 'Diterbitkan Surat Pengantar Resmi Kelurahan Fatululi untuk penanganan lintas instansi (Polsek Oebobo / BPBD / Damkar / Disperindag).',
+  },
+  {
+    label: '5. Selesai & Arsip',
+    status: 'selesai',
+    agency: 'Internal Kelurahan Fatululi / Mediasi RT-RW',
+    note: 'Penanganan lapangan telah tuntas dilaksanakan bersama warga dan instansi terkait. Aduan dinyatakan selesai dan diarsipkan.',
   },
 ];
 
@@ -226,10 +314,16 @@ export default function App() {
   // PostgreSQL Complaints State
   const [complaints, setComplaints] = useState<ComplaintItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [seedingDummy, setSeedingDummy] = useState<boolean>(false);
 
   // Citizen Tracking State
   const [searchInput, setSearchInput] = useState<string>('FTL-2026-042');
   const [trackedComplaint, setTrackedComplaint] = useState<ComplaintItem | null>(null);
+  const [matchedTrackItems, setMatchedTrackItems] = useState<ComplaintItem[]>([]);
+  const [trackSearchMessage, setTrackSearchMessage] = useState<{
+    type: 'info' | 'error';
+    text: string;
+  } | null>(null);
 
   // Citizen Subsidy Form State
   const [selectedPangkalan, setSelectedPangkalan] = useState<string>(PANGKALAN_OPTIONS[0].label);
@@ -519,28 +613,119 @@ export default function App() {
     showToast('Sesi aparat telah ditutup. Kembali ke halaman publik.');
   };
 
-  // Search Ticket Handler
-  const handleSearchTicket = (e: React.FormEvent) => {
-    e.preventDefault();
-    const raw = searchInput.trim();
-    const extractedCode = raw.split(' ')[0].replace(/^#/, '').toUpperCase();
+  // Reset / Seed Dummy Data Handler for End-to-End Testing
+  const handleResetDummyData = async () => {
+    setSeedingDummy(true);
+    try {
+      const items = await seedDummyData();
+      setComplaints(items);
+      if (items.length > 0) {
+        setTrackedComplaint(items[0]);
+        setSelectedLetterTicketId(items[0].id);
+      }
+      setMatchedTrackItems([]);
+      setTrackSearchMessage({
+        type: 'info',
+        text: `Data dummy berhasil dimuat ulang (${items.length} tiket pengaduan & 4 akun petugas siap diuji).`,
+      });
+      showToast('Data dummy testing berhasil dimuat ulang ke database PostgreSQL.');
+    } catch (err: any) {
+      showToast(err.message || 'Gagal memuat ulang data dummy.');
+    } finally {
+      setSeedingDummy(false);
+    }
+  };
 
-    const found = complaints.find(
-      (item) =>
-        item.ticketNumber.toUpperCase() === extractedCode ||
-        item.ticketNumber.toUpperCase().includes(extractedCode) ||
-        raw.includes(item.ticketNumber) ||
-        (raw.replace(/\D/g, '').length === 16 && item.nikMasked?.slice(0, 6) === raw.slice(0, 6))
-    );
+  // Search Ticket or 16-Digit NIK Handler (Queries PostgreSQL & Matches Ticket / NIK)
+  const executeTrackLookup = async (rawQuery: string, shouldScroll = true) => {
+    const raw = rawQuery.trim();
+    setSearchInput(raw);
+    setTrackSearchMessage(null);
+
+    if (!raw) {
+      setTrackSearchMessage({
+        type: 'error',
+        text: 'Mohon masukkan Nomor Tiket (contoh: FTL-045) atau 16 digit NIK KTP.',
+      });
+      return;
+    }
+
+    try {
+      const [queriedItems, allFreshItems] = await Promise.all([
+        fetchComplaints(raw),
+        fetchComplaints(),
+      ]);
+      setComplaints(allFreshItems);
+
+      if (queriedItems.length > 0) {
+        setTrackedComplaint(queriedItems[0]);
+        setMatchedTrackItems(queriedItems);
+        setSelectedLetterTicketId(queriedItems[0].id);
+        setTrackSearchMessage({
+          type: 'info',
+          text:
+            queriedItems.length > 1
+              ? `Ditemukan ${queriedItems.length} laporan pengaduan untuk pencarian "${raw}". Menampilkan tiket #${queriedItems[0].ticketNumber}.`
+              : `Data ditemukan: Menampilkan status terbaru tiket #${queriedItems[0].ticketNumber} (${queriedItems[0].status.replace(/_/g, ' ').toUpperCase()}).`,
+        });
+        showToast(`Menampilkan status tiket #${queriedItems[0].ticketNumber}`);
+      } else {
+        setMatchedTrackItems([]);
+        setTrackSearchMessage({
+          type: 'error',
+          text: `Tiket atau NIK "${raw}" tidak ditemukan di database PostgreSQL. Silakan klik salah satu Nomor Tiket atau NIK Dummy di bawah untuk mencoba.`,
+        });
+        showToast(`Tiket / NIK "${raw}" tidak ditemukan.`);
+      }
+    } catch {
+      const cleanCode = raw.split(' ')[0].replace(/^#/, '').toUpperCase();
+      const cleanDigits = raw.replace(/\D/g, '');
+      const localMatches = complaints.filter((item) => {
+        const upperT = item.ticketNumber.toUpperCase();
+        const shortT = upperT.replace('FTL-2026-', 'FTL-');
+        if (
+          upperT === cleanCode ||
+          shortT === cleanCode ||
+          upperT.includes(cleanCode) ||
+          shortT.includes(cleanCode)
+        ) {
+          return true;
+        }
+        if (
+          cleanDigits.length === 16 &&
+          item.nikMasked?.slice(0, 6) === cleanDigits.slice(0, 6) &&
+          item.nikMasked?.slice(-4) === cleanDigits.slice(-4)
+        ) {
+          return true;
+        }
+        return false;
+      });
+
+      if (localMatches.length > 0) {
+        setTrackedComplaint(localMatches[0]);
+        setMatchedTrackItems(localMatches);
+        setTrackSearchMessage({
+          type: 'info',
+          text: `Data ditemukan: Menampilkan tiket #${localMatches[0].ticketNumber}.`,
+        });
+      } else {
+        setMatchedTrackItems([]);
+        setTrackSearchMessage({
+          type: 'error',
+          text: `Tiket atau NIK "${raw}" tidak ditemukan. Silakan gunakan contoh Nomor Tiket atau NIK Dummy di bawah.`,
+        });
+      }
+    }
 
     setCitizenTab('lacak_status');
-    if (found) {
-      setTrackedComplaint(found);
-      showToast(`Menampilkan progres tiket #${found.ticketNumber}`);
-    } else if (complaints.length > 0) {
-      showToast('Tiket tidak ditemukan, menampilkan contoh tiket #FTL-2026-042.');
+    if (shouldScroll) {
+      scrollToWorkspace('lacak_status');
     }
-    scrollToWorkspace('lacak_status');
+  };
+
+  const handleSearchTicket = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await executeTrackLookup(searchInput, true);
   };
 
   // Submit Subsidy Form Handler
@@ -906,19 +1091,36 @@ export default function App() {
                 <Search className="w-4 h-4" />
               </button>
 
+              {/* Direct Login Admin / Dashboard Admin Button */}
+              <button
+                type="button"
+                onClick={() => {
+                  if (officerSession) {
+                    setActiveScreen('admin_panel');
+                  } else {
+                    setActiveScreen('login_aparat');
+                  }
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="px-3.5 py-2 rounded-sm bg-[#E11D2E] hover:bg-red-700 text-white font-extrabold text-xs uppercase tracking-wider inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <UserCheck className="w-3.5 h-3.5" />
+                <span>{officerSession ? 'Dashboard Admin' : 'Login Admin'}</span>
+              </button>
+
               {/* Dropdown Menu / Officer Login Button */}
               <div className="relative flex flex-col items-end">
                 <button
                   type="button"
                   onClick={() => setIsPublicMenuOpen((prev) => !prev)}
-                  className="px-4 py-2 rounded-sm bg-[#1A1A1D] hover:bg-[#E11D2E] text-white font-bold text-xs uppercase tracking-wider inline-flex items-center gap-2.5 transition-colors cursor-pointer"
+                  className="px-4 py-2 rounded-sm bg-[#1A1A1D] hover:bg-[#262629] text-white font-bold text-xs uppercase tracking-wider inline-flex items-center gap-2.5 transition-colors cursor-pointer"
                 >
                   <span>
                     {officerSession
                       ? `Panel ${officerSession.jabatan.split(' ')[0]}`
                       : activeScreen === 'login_aparat'
                       ? 'Login Petugas'
-                      : 'Menu / Aparat'}
+                      : 'Menu Layanan'}
                   </span>
                   <ChevronDown
                     className={`w-3.5 h-3.5 text-white transition-transform duration-200 ${
@@ -1166,16 +1368,12 @@ export default function App() {
                       </form>
 
                       <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px] text-neutral-400">
-                        <span>Tiket terbaru:</span>
-                        {complaints.slice(0, 4).map((c) => (
+                        <span>Tiket dummy siap uji:</span>
+                        {complaints.slice(0, 6).map((c) => (
                           <button
                             key={c.id}
                             type="button"
-                            onClick={() => {
-                              setTrackedComplaint(c);
-                              setSearchInput(c.ticketNumber);
-                              scrollToWorkspace('lacak_status');
-                            }}
+                            onClick={() => executeTrackLookup(c.ticketNumber, true)}
                             className="px-2 py-0.5 bg-neutral-800 hover:bg-[#E11D2E] text-neutral-200 hover:text-white font-mono text-[10px] transition-colors cursor-pointer"
                           >
                             #{c.ticketNumber.replace('FTL-2026-', 'FTL-')}
@@ -1363,10 +1561,10 @@ export default function App() {
                 {/* TAB 1: FORMULIR PENGADUAN MASYARAKAT */}
                 {citizenTab === 'buat_laporan' && (
                   <div className="bg-white border border-t-0 border-neutral-300 p-6 sm:p-10 shadow-sm">
-                    <div className="flex flex-wrap items-center justify-between gap-3 pb-5 mb-6 border-b border-neutral-200">
+                    <div className="flex flex-wrap items-center justify-between gap-3 pb-5 mb-5 border-b border-neutral-200">
                       <div>
                         <span className="text-[11px] font-extrabold text-[#E11D2E] uppercase tracking-widest">
-                          Formulir Pengaduan Warga
+                          Fitur 1 • Formulir Pengaduan Warga
                         </span>
                         <h3 className="text-xl sm:text-2xl font-extrabold text-neutral-950 mt-0.5">
                           Sampaikan Laporan Baru
@@ -1374,50 +1572,96 @@ export default function App() {
                       </div>
                       <button
                         type="button"
-                        onClick={() => {
-                          setFormCategory('musibah_darurat');
-                          setFormNik('5371040911880003');
-                          setFormName('Yohanes B.');
-                          setFormPhone('082144559812');
-                          setFormRt('003');
-                          setFormRw('001');
-                          setFormTitle('Genangan Banjir & Pohon Tumbang');
-                          setFormDesc(
-                            'Darurat: Pohon tumbang dan genangan banjir di sekitar Pos RT 003 / RW 001 membutuhkan penanganan segera BPBD / Damkar.'
-                          );
-                        }}
-                        className="px-4 py-2 bg-red-50 hover:bg-red-100 border border-[#E11D2E]/40 text-[#E11D2E] font-bold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                        onClick={handleResetDummyData}
+                        disabled={seedingDummy}
+                        className="px-3.5 py-2 bg-[#EEEEEE] hover:bg-neutral-300 text-neutral-900 font-bold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                       >
-                        <AlertTriangle className="w-3.5 h-3.5 text-[#E11D2E]" />
-                        <span>Isi Cepat Laporan Darurat</span>
+                        <RefreshCw className={`w-3.5 h-3.5 text-[#E11D2E] ${seedingDummy ? 'animate-spin' : ''}`} />
+                        <span>{seedingDummy ? 'Memuat Data Dummy...' : 'Muat / Reset Data Dummy Testing'}</span>
                       </button>
+                    </div>
+
+                    {/* Panel Data Dummy untuk Testing Buat Aduan (4 Kategori) */}
+                    <div className="mb-6 p-4 bg-[#F7F7F7] border border-neutral-300 border-l-4 border-l-[#E11D2E]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                        <span className="text-xs font-extrabold text-neutral-900">
+                          Data Dummy Testing Buat Aduan (Klik untuk Isi Formulir Otomatis):
+                        </span>
+                        <span className="text-[11px] text-neutral-500">
+                          Pilih salah satu skenario uji di bawah lalu klik &ldquo;Kirim Laporan Resmi&rdquo;
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                        {DUMMY_COMPLAINT_SCENARIOS.map((dummy) => (
+                          <button
+                            key={dummy.id}
+                            type="button"
+                            onClick={() => {
+                              setFormCategory(dummy.category);
+                              setFormNik(dummy.nik);
+                              setFormName(dummy.name);
+                              setFormPhone(dummy.phone);
+                              setFormRt(dummy.rt);
+                              setFormRw(dummy.rw);
+                              setFormTitle(dummy.title);
+                              setFormDesc(dummy.desc);
+                              setGeneralFeedback(null);
+                              showToast(`Formulir diisi otomatis dengan ${dummy.label}`);
+                            }}
+                            className="p-2.5 text-left bg-white hover:bg-[#262629] hover:text-white border border-neutral-300 transition-colors cursor-pointer group"
+                          >
+                            <div className="text-[11px] font-extrabold text-[#E11D2E] group-hover:text-red-400">
+                              {dummy.label}
+                            </div>
+                            <div className="text-[11px] font-bold mt-0.5 truncate">
+                              {dummy.name} • RT {dummy.rt}
+                            </div>
+                            <div className="text-[10px] font-mono text-neutral-500 group-hover:text-neutral-300 mt-0.5">
+                              NIK: {dummy.nik}
+                            </div>
+                          </button>
+                        ))}
+                      </div>
                     </div>
 
                     {generalFeedback && (
                       <div
-                        className={`mb-6 p-4 border-l-4 text-xs font-medium flex items-center justify-between gap-3 ${
+                        className={`mb-6 p-4 border-l-4 text-xs font-medium flex flex-wrap items-center justify-between gap-3 ${
                           generalFeedback.type === 'success'
                             ? 'bg-neutral-100 border-emerald-600 text-neutral-900'
                             : 'bg-red-50 border-[#E11D2E] text-red-950'
                         }`}
                       >
                         <div>
-                          <p className="font-bold">{generalFeedback.text}</p>
+                          <p className="font-extrabold text-sm">{generalFeedback.text}</p>
                           <p className="text-[11px] mt-0.5 text-neutral-600">
-                            Data laporan telah tersimpan ke database PostgreSQL Kelurahan Fatululi.
+                            Data laporan telah tersimpan ke database PostgreSQL Kelurahan Fatululi dan siap dilacak atau diperbarui statusnya oleh Admin.
                           </p>
                         </div>
                         {generalFeedback.ticket && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSearchInput(generalFeedback.ticket || '');
-                              setCitizenTab('lacak_status');
-                            }}
-                            className="px-4 py-2 bg-[#E11D2E] hover:bg-red-700 text-white font-bold text-xs shrink-0 cursor-pointer"
-                          >
-                            Lihat Status
-                          </button>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => executeTrackLookup(generalFeedback.ticket || '', false)}
+                              className="px-4 py-2 bg-[#E11D2E] hover:bg-red-700 text-white font-extrabold text-xs shrink-0 cursor-pointer"
+                            >
+                              1. Cek Status Tiket Ini
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (officerSession) {
+                                  setActiveScreen('admin_panel');
+                                } else {
+                                  setActiveScreen('login_aparat');
+                                }
+                                window.scrollTo({ top: 0, behavior: 'smooth' });
+                              }}
+                              className="px-4 py-2 bg-[#0B0B0C] hover:bg-[#262629] text-white font-extrabold text-xs shrink-0 cursor-pointer"
+                            >
+                              2. Login Admin & Perbarui Status
+                            </button>
+                          </div>
                         )}
                       </div>
                     )}
@@ -1633,20 +1877,31 @@ export default function App() {
                     <div className="flex flex-wrap items-center justify-between gap-2 pb-5 border-b border-neutral-200">
                       <div>
                         <span className="text-[11px] font-extrabold text-[#E11D2E] uppercase tracking-widest">
-                          Transparansi Tindak Lanjut
+                          Fitur 2 • Transparansi Tindak Lanjut
                         </span>
                         <h3 className="text-xl sm:text-2xl font-extrabold text-neutral-950 mt-0.5">
-                          Status Perkembangan Pengaduan
+                          Cek Status Perkembangan Pengaduan (Nomor Tiket / NIK 16 Digit)
                         </h3>
                       </div>
-                      <button
-                        type="button"
-                        onClick={loadComplaints}
-                        className="px-3.5 py-2 bg-[#EEEEEE] hover:bg-neutral-300 text-neutral-800 text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                      >
-                        <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-                        <span>Perbarui Data</span>
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={handleResetDummyData}
+                          disabled={seedingDummy}
+                          className="px-3.5 py-2 bg-[#EEEEEE] hover:bg-neutral-300 text-neutral-800 text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                        >
+                          <RefreshCw className={`w-3.5 h-3.5 text-[#E11D2E] ${seedingDummy ? 'animate-spin' : ''}`} />
+                          <span>Muat Data Dummy</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={loadComplaints}
+                          className="px-3.5 py-2 bg-[#262629] hover:bg-neutral-800 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                        >
+                          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+                          <span>Sinkronisasi Database</span>
+                        </button>
+                      </div>
                     </div>
 
                     {/* Search Form */}
@@ -1658,37 +1913,89 @@ export default function App() {
                         type="text"
                         value={searchInput}
                         onChange={(e) => setSearchInput(e.target.value)}
-                        placeholder="Masukkan Nomor Tiket (contoh: FTL-2026-042) atau 16 digit NIK..."
+                        placeholder="Masukkan Nomor Tiket (contoh: FTL-045 / FTL-2026-042) atau 16 digit NIK..."
                         className="flex-1 bg-[#F7F7F7] border border-neutral-300 px-4 py-3 text-xs sm:text-sm font-bold text-neutral-900 focus:outline-none focus:border-[#E11D2E] focus:bg-white"
                       />
                       <button
                         type="submit"
-                        className="bg-[#E11D2E] hover:bg-red-700 text-white font-bold text-xs sm:text-sm px-7 py-3 transition-colors shrink-0 cursor-pointer"
+                        className="bg-[#E11D2E] hover:bg-red-700 text-white font-extrabold text-xs sm:text-sm px-7 py-3 transition-colors shrink-0 cursor-pointer"
                       >
-                        Cari Tiket
+                        Cek Status Sekarang
                       </button>
                     </form>
 
-                    {/* Ticket Selector Pills */}
-                    <div className="mt-3.5 flex flex-wrap items-center gap-1.5 text-[11px] text-neutral-600">
-                      <span>Pilih tiket terdaftar:</span>
-                      {complaints.slice(0, 6).map((c) => (
-                        <button
-                          key={c.id}
-                          type="button"
-                          onClick={() => {
-                            setTrackedComplaint(c);
-                            setSearchInput(c.ticketNumber);
-                          }}
-                          className={`px-3 py-1 font-mono font-bold transition-colors cursor-pointer ${
-                            activeTracked?.id === c.id
-                              ? 'bg-[#E11D2E] text-white'
-                              : 'bg-[#EEEEEE] text-neutral-800 hover:bg-neutral-300'
-                          }`}
-                        >
-                          #{c.ticketNumber.replace('FTL-2026-', 'FTL-')}
-                        </button>
-                      ))}
+                    {/* Search Feedback Message */}
+                    {trackSearchMessage && (
+                      <div
+                        className={`mt-4 p-3.5 border-l-4 text-xs font-bold flex flex-wrap items-center justify-between gap-2 ${
+                          trackSearchMessage.type === 'error'
+                            ? 'bg-red-50 border-[#E11D2E] text-red-950'
+                            : 'bg-neutral-100 border-emerald-600 text-neutral-900'
+                        }`}
+                      >
+                        <span>{trackSearchMessage.text}</span>
+                        {matchedTrackItems.length > 1 && (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {matchedTrackItems.map((m) => (
+                              <button
+                                key={m.id}
+                                type="button"
+                                onClick={() => setTrackedComplaint(m)}
+                                className={`px-2.5 py-1 font-mono text-[11px] font-bold cursor-pointer ${
+                                  activeTracked?.id === m.id
+                                    ? 'bg-[#E11D2E] text-white'
+                                    : 'bg-white border border-neutral-300 text-neutral-800'
+                                }`}
+                              >
+                                #{m.ticketNumber}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Panel Data Dummy untuk Testing Cek Status (Nomor Tiket & 16-Digit NIK) */}
+                    <div className="mt-4 p-4 bg-[#F7F7F7] border border-neutral-300 space-y-3">
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-neutral-700">
+                        <span className="font-extrabold text-neutral-950 mr-1">
+                          Uji Cek Status via Nomor Tiket Dummy:
+                        </span>
+                        {complaints.slice(0, 8).map((c) => (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() => executeTrackLookup(c.ticketNumber, false)}
+                            className={`px-3 py-1 font-mono font-bold transition-colors cursor-pointer ${
+                              activeTracked?.id === c.id
+                                ? 'bg-[#E11D2E] text-white'
+                                : 'bg-white border border-neutral-300 text-neutral-800 hover:bg-neutral-200'
+                            }`}
+                          >
+                            #{c.ticketNumber.replace('FTL-2026-', 'FTL-')}
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-neutral-700 pt-2 border-t border-neutral-200">
+                        <span className="font-extrabold text-neutral-950 mr-1">
+                          Uji Cek Status via 16 Digit NIK Dummy:
+                        </span>
+                        {DUMMY_NIK_SAMPLES.map((sample) => (
+                          <button
+                            key={sample.nik}
+                            type="button"
+                            onClick={() => executeTrackLookup(sample.nik, false)}
+                            className={`px-2.5 py-1 font-mono text-[11px] font-bold transition-colors cursor-pointer ${
+                              searchInput === sample.nik
+                                ? 'bg-[#262629] text-white border border-[#E11D2E]'
+                                : 'bg-white border border-neutral-300 text-neutral-800 hover:bg-neutral-200'
+                            }`}
+                          >
+                            {sample.nik} ({sample.name})
+                          </button>
+                        ))}
+                      </div>
                     </div>
 
                     {/* Active Ticket Summary Box */}
@@ -1705,18 +2012,111 @@ export default function App() {
                               ? 'Kategori Musibah / Darurat Prioritas'
                               : 'Kategori Umum / Lingkungan & Mediasi'}
                           </span>
-                          <span className="px-3 py-1 bg-[#E11D2E] text-white font-mono text-xs font-extrabold">
-                            #{activeTracked.ticketNumber}
-                          </span>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={`px-3 py-1 text-xs font-extrabold ${
+                                activeTracked.status === 'selesai'
+                                  ? 'bg-emerald-600 text-white'
+                                  : 'bg-neutral-800 text-amber-300 border border-neutral-600'
+                              }`}
+                            >
+                              Status: {activeTracked.status.replace(/_/g, ' ').toUpperCase()}
+                            </span>
+                            <span className="px-3 py-1 bg-[#E11D2E] text-white font-mono text-xs font-extrabold">
+                              #{activeTracked.ticketNumber}
+                            </span>
+                          </div>
                         </div>
-                        <h4 className="text-base sm:text-lg font-extrabold text-white mt-2">
+                        <h4 className="text-base sm:text-lg font-extrabold text-white mt-2.5">
                           {activeTracked.title}
                         </h4>
-                        <p className="text-xs text-neutral-300 mt-1">
-                          Wilayah: RT {activeTracked.rtNumber} / RW {activeTracked.rwNumber} Kel.
-                          Fatululi • Pelapor: {activeTracked.reporterName} (
-                          {activeTracked.nikMasked})
+                        <p className="text-xs text-neutral-300 mt-1 leading-relaxed">
+                          {activeTracked.description}
                         </p>
+
+                        <div className="mt-4 pt-3.5 border-t border-neutral-700 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                          <div>
+                            <span className="text-neutral-400 block text-[11px]">Pelapor & NIK:</span>
+                            <span className="font-bold text-white">
+                              {activeTracked.reporterName} ({activeTracked.nikMasked})
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-neutral-400 block text-[11px]">Lokasi Wilayah:</span>
+                            <span className="font-bold text-white">
+                              RT {activeTracked.rtNumber} / RW {activeTracked.rwNumber} Kel. Fatululi
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-neutral-400 block text-[11px]">Instansi Disposisi:</span>
+                            <span className="font-bold text-white">
+                              {activeTracked.targetAgency || 'Internal Kelurahan Fatululi'}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-neutral-400 block text-[11px]">No. Surat Pengantar:</span>
+                            <span className="font-mono font-bold text-[#E11D2E]">
+                              {activeTracked.officialLetterNumber || 'Dalam Proses Verifikasi'}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Latest Officer Notes & Action Buttons */}
+                        <div className="mt-4 p-3.5 bg-[#1A1A1D] border border-neutral-700 flex flex-wrap items-center justify-between gap-3">
+                          <div className="text-xs">
+                            <span className="text-[#E11D2E] font-extrabold">
+                              Catatan Tindak Lanjut Petugas Terakhir:{' '}
+                            </span>
+                            <span className="text-neutral-200">
+                              {activeTracked.adminNotes ||
+                                'Laporan telah teregistrasi dan sedang dalam antrean verifikasi aparat kelurahan.'}
+                            </span>
+                            {activeTracked.verifiedByName && (
+                              <span className="block text-[11px] text-emerald-400 font-semibold mt-0.5">
+                                Petugas Verifikator: {activeTracked.verifiedByName}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                generateOfficialReferralLetterPDF(
+                                  activeTracked,
+                                  activeTracked.verifiedByName || 'Lurah Fatululi',
+                                  'Pemerintah Kelurahan Fatululi'
+                                );
+                                showToast(`Bukti / Surat Pengantar #${activeTracked.ticketNumber} diunduh (.PDF)`);
+                              }}
+                              className="px-3.5 py-2 bg-white hover:bg-neutral-200 text-neutral-950 font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <Printer className="w-3.5 h-3.5 text-[#E11D2E]" />
+                              <span>Unduh Surat PDF</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedLetterTicketId(activeTracked.id);
+                                if (officerSession) {
+                                  setActiveScreen('admin_panel');
+                                  setTimeout(() => {
+                                    adminTindakLanjutRef.current?.scrollIntoView({
+                                      behavior: 'smooth',
+                                      block: 'start',
+                                    });
+                                  }, 80);
+                                } else {
+                                  setActiveScreen('login_aparat');
+                                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                                }
+                              }}
+                              className="px-3.5 py-2 bg-[#E11D2E] hover:bg-red-700 text-white font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <UserCheck className="w-3.5 h-3.5" />
+                              <span>Ubah Status di Panel Admin</span>
+                            </button>
+                          </div>
+                        </div>
                       </div>
                     )}
 
@@ -1835,15 +2235,59 @@ export default function App() {
                         </div>
                       </div>
                     </div>
+
+                    {/* Real-Time PostgreSQL Logs History Box */}
+                    {activeTracked && activeTracked.logs && activeTracked.logs.length > 0 && (
+                      <div className="mt-8 pt-6 border-t border-neutral-200">
+                        <h4 className="text-xs font-extrabold uppercase tracking-wider text-neutral-900 mb-3">
+                          Riwayat Log Tindak Lanjut Petugas ({activeTracked.logs.length} Catatan Database):
+                        </h4>
+                        <div className="space-y-2">
+                          {activeTracked.logs.map((log) => (
+                            <div
+                              key={log.id}
+                              className="p-3 bg-[#F7F7F7] border border-neutral-200 border-l-4 border-l-[#262629] flex flex-wrap items-start justify-between gap-2 text-xs"
+                            >
+                              <div>
+                                <span className="font-extrabold text-[#E11D2E] uppercase">
+                                  [{log.status.replace(/_/g, ' ')}]
+                                </span>{' '}
+                                <span className="text-neutral-800 font-medium">{log.note}</span>
+                              </div>
+                              <div className="text-[11px] text-neutral-500 font-bold shrink-0">
+                                {log.actorName} ({log.actorRole})
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 
                 {/* TAB 3: KANAL KHUSUS ADUAN DISTRIBUSI SUBSIDI MINYAK TANAH */}
                 {citizenTab === 'aduan_subsidi' && (
                   <div className="bg-white border border-t-0 border-neutral-300 p-6 sm:p-10 shadow-sm">
-                    <div className="inline-flex items-center gap-2 bg-[#262629] text-white text-[11px] font-extrabold px-3.5 py-1.5 uppercase tracking-wider">
-                      <Droplets className="w-3.5 h-3.5 text-[#E11D2E]" />
-                      <span>Kanal Pengawasan Subsidi Warga</span>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="inline-flex items-center gap-2 bg-[#262629] text-white text-[11px] font-extrabold px-3.5 py-1.5 uppercase tracking-wider">
+                        <Droplets className="w-3.5 h-3.5 text-[#E11D2E]" />
+                        <span>Kanal Pengawasan Subsidi Warga</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedPangkalan(PANGKALAN_OPTIONS[0].label);
+                          setKendalaDistribusi('Stok Kosong / Harga di Atas HET / Kuota Warga');
+                          setSubsidiNik('5371045203900001');
+                          setSubsidiKeterangan(
+                            'Dummy Testing Subsidi: Pada pukul 08.30 WITA di Pangkalan Oebobo RT 008, stok minyak tanah subsidi dinyatakan habis namun masih ada antrean warga pemilik kartu kendali yang belum mendapat jatah kuota.'
+                          );
+                          showToast('Formulir Aduan Subsidi diisi dengan data dummy testing.');
+                        }}
+                        className="px-3.5 py-2 bg-red-50 hover:bg-red-100 border border-[#E11D2E]/40 text-[#E11D2E] font-extrabold text-xs cursor-pointer"
+                      >
+                        Isi Data Dummy Aduan Subsidi (1-Klik)
+                      </button>
                     </div>
 
                     <h3 className="text-xl sm:text-2xl font-extrabold text-neutral-950 mt-4">
@@ -1856,21 +2300,37 @@ export default function App() {
 
                     {subsidiFeedback && (
                       <div
-                        className={`mt-5 p-4 border-l-4 text-xs font-medium flex items-center justify-between gap-3 ${
+                        className={`mt-5 p-4 border-l-4 text-xs font-medium flex flex-wrap items-center justify-between gap-3 ${
                           subsidiFeedback.type === 'success'
                             ? 'bg-neutral-100 border-emerald-600 text-neutral-900'
                             : 'bg-red-50 border-[#E11D2E] text-red-950'
                         }`}
                       >
-                        <span>{subsidiFeedback.text}</span>
+                        <span className="font-bold">{subsidiFeedback.text}</span>
                         {subsidiFeedback.ticket && (
-                          <button
-                            type="button"
-                            onClick={() => setCitizenTab('lacak_status')}
-                            className="px-4 py-2 bg-[#E11D2E] text-white font-bold text-xs shrink-0 cursor-pointer"
-                          >
-                            Lacak Tiket
-                          </button>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => executeTrackLookup(subsidiFeedback.ticket || '', false)}
+                              className="px-4 py-2 bg-[#E11D2E] text-white font-bold text-xs shrink-0 cursor-pointer"
+                            >
+                              1. Cek Status Tiket
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (officerSession) {
+                                  setActiveScreen('admin_panel');
+                                } else {
+                                  setActiveScreen('login_aparat');
+                                }
+                                window.scrollTo({ top: 0, behavior: 'smooth' });
+                              }}
+                              className="px-4 py-2 bg-[#0B0B0C] text-white font-bold text-xs shrink-0 cursor-pointer"
+                            >
+                              2. Proses di Panel Admin
+                            </button>
+                          </div>
                         )}
                       </div>
                     )}
@@ -2261,8 +2721,8 @@ export default function App() {
           SCREEN LOGIN APARAT: GERBANG AUTENTIKASI KHUSUS LURAH / PEGAWAI / RT-RW
          ===================================================================== */}
       {activeScreen === 'login_aparat' && (
-        <main className="flex-1 bg-[#EEEEEE] flex items-center justify-center px-6 py-14">
-          <div className="max-w-md w-full bg-white border border-neutral-300 border-t-4 border-t-[#E11D2E] p-8 sm:p-9 shadow-md">
+        <main className="flex-1 bg-[#EEEEEE] flex items-center justify-center px-6 py-12">
+          <div className="max-w-xl w-full bg-white border border-neutral-300 border-t-4 border-t-[#E11D2E] p-7 sm:p-9 shadow-md">
             <div className="flex items-center gap-3 mb-5">
               <button
                 type="button"
@@ -2273,11 +2733,14 @@ export default function App() {
                 <Home className="w-5 h-5" />
               </button>
               <div>
+                <span className="text-[11px] font-extrabold text-[#E11D2E] uppercase tracking-widest">
+                  Fitur 3 • Autentikasi Petugas & Lurah
+                </span>
                 <h1 className="text-lg font-extrabold text-neutral-950">
-                  Login Portal Pegawai & Lurah
+                  Login Portal Pegawai & Lurah Fatululi
                 </h1>
                 <p className="text-xs text-neutral-500">
-                  Akses Verifikasi Aduan, Mediasi & Ekspor PDF Resmi
+                  Akses Verifikasi Aduan, Perbarui Status, Mediasi & Ekspor PDF Resmi
                 </p>
               </div>
             </div>
@@ -2321,60 +2784,131 @@ export default function App() {
             )}
 
             {authTab === 'login' ? (
-              <form onSubmit={handleOfficerLoginSubmit} className="space-y-4">
-                <div className="p-3.5 bg-[#F7F7F7] border border-neutral-200 text-[11px] text-neutral-600 leading-relaxed">
-                  Halaman ini khusus untuk{' '}
-                  <strong>
-                    Lurah, Kasi Trantib, Staf Administrasi, dan Ketua RT/RW Kelurahan Fatululi
-                  </strong>
-                  . Warga umum tidak memerlukan login untuk membuat atau melacak pengaduan.
+              <>
+                {/* Panel Data Akun Dummy Admin untuk Testing */}
+                <div className="mb-5 p-4 bg-[#F7F7F7] border border-neutral-300 border-l-4 border-l-[#0B0B0C]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                    <span className="text-xs font-extrabold text-neutral-950">
+                      Akun Dummy Admin / Petugas untuk Testing (4 Peran):
+                    </span>
+                    <span className="text-[11px] text-neutral-500">
+                      Klik &ldquo;Isi Form&rdquo; atau &ldquo;Login 1-Klik&rdquo;
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {PRESET_OFFICER_ACCOUNTS.map((acc) => (
+                      <div
+                        key={acc.id}
+                        className="p-2.5 bg-white border border-neutral-300 flex flex-col justify-between gap-2"
+                      >
+                        <div>
+                          <div className="text-xs font-extrabold text-neutral-950">
+                            {acc.jabatan}
+                          </div>
+                          <div className="text-[11px] text-neutral-600 font-semibold">
+                            {acc.name}
+                          </div>
+                          <div className="mt-1 text-[11px] font-mono text-neutral-800">
+                            User: <strong className="text-[#E11D2E]">{acc.username}</strong> • Pass:{' '}
+                            <strong>{acc.password}</strong>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 pt-1 border-t border-neutral-100">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setLoginNipInput(acc.username);
+                              setLoginPinInput(acc.password);
+                              setLoginError(null);
+                              showToast(`Kredensial ${acc.jabatan} diisi ke form login.`);
+                            }}
+                            className="flex-1 py-1.5 px-2 bg-[#EEEEEE] hover:bg-neutral-300 text-neutral-900 font-bold text-[11px] cursor-pointer"
+                          >
+                            Isi Form
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setOfficerSession(acc);
+                              setLoginPinInput('');
+                              setAdminRtFilter(acc.rtScope || 'semua');
+                              setActiveScreen('admin_panel');
+                              showToast(`Login berhasil sebagai ${acc.name} (${acc.jabatan}).`);
+                            }}
+                            className="flex-1 py-1.5 px-2 bg-[#E11D2E] hover:bg-red-700 text-white font-extrabold text-[11px] cursor-pointer"
+                          >
+                            Login 1-Klik
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-extrabold text-neutral-900 mb-1.5">
-                    Username / NIP Akun Dinas *
-                  </label>
-                  <input
-                    type="text"
-                    value={loginNipInput}
-                    onChange={(e) => setLoginNipInput(e.target.value)}
-                    placeholder="Masukkan Username atau 18 digit NIP..."
-                    autoComplete="username"
-                    required
-                    className="w-full bg-[#F7F7F7] border border-neutral-300 px-4 py-3 text-xs font-mono font-bold text-neutral-900 focus:outline-none focus:border-[#E11D2E] focus:bg-white"
-                  />
-                </div>
+                <form onSubmit={handleOfficerLoginSubmit} className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-extrabold text-neutral-900 mb-1.5">
+                      Username / NIP Akun Dinas *
+                    </label>
+                    <input
+                      type="text"
+                      value={loginNipInput}
+                      onChange={(e) => setLoginNipInput(e.target.value)}
+                      placeholder="Contoh: lurah, trantib, admin, atau rt012"
+                      autoComplete="username"
+                      required
+                      className="w-full bg-[#F7F7F7] border border-neutral-300 px-4 py-3 text-xs font-mono font-bold text-neutral-900 focus:outline-none focus:border-[#E11D2E] focus:bg-white"
+                    />
+                  </div>
 
-                <div>
-                  <label className="block text-xs font-extrabold text-neutral-900 mb-1.5">
-                    Kata Sandi / Password Aparat *
-                  </label>
-                  <input
-                    type="password"
-                    value={loginPinInput}
-                    onChange={(e) => setLoginPinInput(e.target.value)}
-                    placeholder="Masukkan kata sandi akun dinas..."
-                    autoComplete="current-password"
-                    required
-                    className="w-full bg-[#F7F7F7] border border-neutral-300 px-4 py-3 text-xs font-mono text-neutral-900 focus:outline-none focus:border-[#E11D2E] focus:bg-white"
-                  />
-                </div>
+                  <div>
+                    <label className="block text-xs font-extrabold text-neutral-900 mb-1.5">
+                      Kata Sandi / Password Aparat *
+                    </label>
+                    <input
+                      type="password"
+                      value={loginPinInput}
+                      onChange={(e) => setLoginPinInput(e.target.value)}
+                      placeholder="Masukkan kata sandi akun dinas..."
+                      autoComplete="current-password"
+                      required
+                      className="w-full bg-[#F7F7F7] border border-neutral-300 px-4 py-3 text-xs font-mono text-neutral-900 focus:outline-none focus:border-[#E11D2E] focus:bg-white"
+                    />
+                  </div>
 
-                <button
-                  type="submit"
-                  disabled={submittingAuth}
-                  className="w-full py-3.5 bg-[#E11D2E] hover:bg-red-700 disabled:opacity-60 text-white font-extrabold text-xs sm:text-sm transition-colors cursor-pointer flex items-center justify-center gap-2"
-                >
-                  <UserCheck className="w-4 h-4" />
-                  <span>{submittingAuth ? 'Memverifikasi...' : 'Masuk ke Dashboard Admin'}</span>
-                </button>
-              </form>
+                  <button
+                    type="submit"
+                    disabled={submittingAuth}
+                    className="w-full py-3.5 bg-[#E11D2E] hover:bg-red-700 disabled:opacity-60 text-white font-extrabold text-xs sm:text-sm transition-colors cursor-pointer flex items-center justify-center gap-2"
+                  >
+                    <UserCheck className="w-4 h-4" />
+                    <span>{submittingAuth ? 'Memverifikasi...' : 'Masuk ke Dashboard Admin'}</span>
+                  </button>
+                </form>
+              </>
             ) : (
               <form onSubmit={handleOfficerRegisterSubmit} className="space-y-3.5">
-                <div className="p-3 bg-[#F7F7F7] border border-neutral-300 text-[11px] text-neutral-700 leading-relaxed">
-                  Pendaftaran akun baru staf/RT-RW membutuhkan{' '}
-                  <strong>Kode Otorisasi Kantor Kelurahan</strong> dari Lurah atau Admin Utama agar
-                  warga luar tidak dapat membuat akun admin sembarangan.
+                <div className="p-3.5 bg-[#F7F7F7] border border-neutral-300 flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-700 leading-relaxed">
+                  <div>
+                    Kode Otorisasi Kantor Kelurahan untuk Testing:{' '}
+                    <span className="font-mono font-extrabold text-[#E11D2E]">FATULULI-2026</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const randNum = Math.floor(10 + Math.random() * 89);
+                      setRegName('Lukas Neno, S.AP');
+                      setRegUsername(`petugas${randNum}`);
+                      setRegNip(`1989051220190310${randNum}`);
+                      setRegRole('kasi_trantib');
+                      setRegPassword('Fatululi#2026');
+                      setRegOfficeCode('FATULULI-2026');
+                      showToast('Data dummy pendaftaran akun petugas telah diisi.');
+                    }}
+                    className="px-2.5 py-1 bg-[#262629] hover:bg-neutral-800 text-white font-bold text-[11px] cursor-pointer"
+                  >
+                    Isi Data Dummy Akun Baru
+                  </button>
                 </div>
 
                 <div>
@@ -2463,7 +2997,7 @@ export default function App() {
                       Buat Kata Sandi Baru *
                     </label>
                     <input
-                      type="password"
+                      type="text"
                       value={regPassword}
                       onChange={(e) => setRegPassword(e.target.value)}
                       placeholder="Minimal 6 karakter"
@@ -2476,10 +3010,10 @@ export default function App() {
                       Kode Otorisasi Kantor *
                     </label>
                     <input
-                      type="password"
+                      type="text"
                       value={regOfficeCode}
                       onChange={(e) => setRegOfficeCode(e.target.value)}
-                      placeholder="Kode rahasia kantor..."
+                      placeholder="FATULULI-2026"
                       required
                       className="w-full bg-[#F7F7F7] border border-neutral-300 px-3.5 py-2.5 text-xs font-mono font-bold text-neutral-900 focus:outline-none focus:border-[#E11D2E] focus:bg-white"
                     />
@@ -3300,6 +3834,14 @@ export default function App() {
                   >
                     Buka Form Tindak Lanjut
                   </button>
+                  <button
+                    type="button"
+                    onClick={handleResetDummyData}
+                    disabled={seedingDummy}
+                    className="px-3.5 py-2 bg-[#0B0B0C] hover:bg-[#262629] text-white font-bold text-xs cursor-pointer transition-colors"
+                  >
+                    {seedingDummy ? 'Memuat...' : 'Reset Data Dummy'}
+                  </button>
                 </div>
               </div>
 
@@ -3464,15 +4006,38 @@ export default function App() {
                           <Printer className="w-4 h-4 text-[#E11D2E]" />
                           <span>Cetak Surat Pengantar Instansi (.PDF)</span>
                         </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveScreen('portal_warga');
+                            setCitizenTab('lacak_status');
+                            setTimeout(() => {
+                              executeTrackLookup(activeAdminItem.ticketNumber);
+                              workspaceSectionRef.current?.scrollIntoView({
+                                behavior: 'smooth',
+                                block: 'start',
+                              });
+                            }, 80);
+                          }}
+                          className="w-full py-2.5 px-4 bg-[#1A1A1D] hover:bg-neutral-800 border border-neutral-700 text-neutral-200 font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                        >
+                          <Search className="w-3.5 h-3.5 text-[#E11D2E]" />
+                          <span>Lihat Hasil di Cek Status Warga (#{activeAdminItem.ticketNumber})</span>
+                        </button>
                       </div>
 
                       {/* Quick 1-Click Stage Progression Buttons */}
                       <div className="pt-3 border-t border-neutral-700">
                         <span className="text-[11px] font-bold text-neutral-300 block mb-2">
-                          Ubah Cepat Tahapan Status:
+                          Ubah Cepat Tahapan Status (1-Klik ke Database PostgreSQL):
                         </span>
-                        <div className="grid grid-cols-2 gap-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                           {[
+                            {
+                              code: 'menunggu_verifikasi',
+                              label: '1. Menunggu Verifikasi',
+                            },
                             {
                               code: 'ditinjau_kelurahan',
                               label: '2. Verifikasi Kelurahan',
@@ -3601,6 +4166,69 @@ export default function App() {
                     <Printer className="w-4 h-4 text-[#E11D2E]" />
                     <span>Cetak Poster QR RT {selectedQrPosRt}</span>
                   </button>
+                </div>
+              </div>
+            )}
+
+            {/* Conditional Sidebar Module: Manajemen Akun Pegawai / Ketua RT-RW */}
+            {adminSidebarMenu === 'akun' && (
+              <div className="bg-white border border-neutral-300 border-t-4 border-t-[#E11D2E] p-6 mx-8 mt-6">
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-neutral-200">
+                  <div>
+                    <span className="text-[11px] font-extrabold text-[#E11D2E] uppercase tracking-wider">
+                      Manajemen Hak Akses Multi-Peran
+                    </span>
+                    <h3 className="text-base font-extrabold text-neutral-950 mt-0.5">
+                      Daftar Akun Aparatur Kelurahan & Ketua RT/RW (Tersedia untuk Testing)
+                    </h3>
+                  </div>
+                  <span className="text-xs text-neutral-600">
+                    Klik <strong>Gunakan Peran Ini</strong> untuk beralih sesi petugas secara instan.
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-4">
+                  {PRESET_OFFICER_ACCOUNTS.map((acc) => {
+                    const isCurrent = officerSession.id === acc.id;
+                    return (
+                      <div
+                        key={acc.id}
+                        className={`p-4 border flex flex-col justify-between ${
+                          isCurrent
+                            ? 'bg-[#262629] text-white border-[#E11D2E]'
+                            : 'bg-[#F9F9F9] text-neutral-900 border-neutral-200'
+                        }`}
+                      >
+                        <div>
+                          <div className="text-xs font-extrabold text-[#E11D2E]">{acc.jabatan}</div>
+                          <div className="text-sm font-extrabold mt-0.5">{acc.name}</div>
+                          <div
+                            className={`text-[11px] font-mono mt-2 space-y-0.5 ${
+                              isCurrent ? 'text-neutral-300' : 'text-neutral-600'
+                            }`}
+                          >
+                            <div>User: {acc.username}</div>
+                            <div>Pass: {acc.password}</div>
+                            <div>Wilayah: {acc.rtScope ? `Khusus RT ${acc.rtScope}` : 'Seluruh RT 001–015'}</div>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOfficerSession(acc);
+                            setAdminRtFilter(acc.rtScope || 'semua');
+                            showToast(`Beralih peran aktif ke ${acc.jabatan} (${acc.name})`);
+                          }}
+                          className={`mt-3 w-full py-2 text-xs font-extrabold cursor-pointer transition-colors ${
+                            isCurrent
+                              ? 'bg-emerald-700 text-white'
+                              : 'bg-[#E11D2E] hover:bg-red-700 text-white'
+                          }`}
+                        >
+                          {isCurrent ? 'Peran Sedang Aktif' : 'Gunakan Peran Ini'}
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -4087,9 +4715,30 @@ export default function App() {
               </div>
 
               <div>
-                <label className="block text-xs font-extrabold text-neutral-900 mb-1.5">
-                  Catatan Mediasi / Peninjauan Lapangan *
-                </label>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                  <label className="block text-xs font-extrabold text-neutral-900">
+                    Catatan Mediasi / Peninjauan Lapangan *
+                  </label>
+                  <span className="text-[11px] font-bold text-[#E11D2E]">
+                    Isi Cepat Catatan Dummy:
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5 mb-2">
+                  {PRESET_FOLLOWUP_NOTES.map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => {
+                        setModalStatus(preset.status);
+                        setModalAgency(preset.agency);
+                        setModalNotes(preset.note);
+                      }}
+                      className="px-2.5 py-1 bg-[#262629] hover:bg-[#E11D2E] text-white text-[11px] font-bold transition-colors cursor-pointer"
+                    >
+                      + {preset.label}
+                    </button>
+                  ))}
+                </div>
                 <textarea
                   rows={3}
                   value={modalNotes}

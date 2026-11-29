@@ -15,6 +15,7 @@ import {
   updateComplaintStatusInPostgres,
   registerOfficerInPostgres,
   loginOfficerFromPostgres,
+  seedOrResetDummyDataInPostgres,
 } from './src/services/postgresComplaintService.ts';
 
 dotenv.config();
@@ -157,6 +158,17 @@ async function startServer() {
 
   const submissionTimestampsByIp = new Map<string, number[]>();
 
+  // 0d. Seed / Reset Dummy Data for Testing (Ensures 6 dummy complaints & 4 officer accounts)
+  app.post('/api/testing/seed-dummy', async (_req, res) => {
+    try {
+      const items = await seedOrResetDummyDataInPostgres();
+      res.json({ items });
+    } catch (error: any) {
+      console.error('Error in POST /api/testing/seed-dummy:', error);
+      res.status(500).json({ error: error.message || 'Gagal memuat ulang data dummy testing.' });
+    }
+  });
+
   // 1. Public API: List & Track Complaints by Ticket Number or 16-digit NIK via PostgreSQL Service Layer
   app.get('/api/complaints/track', async (req, res) => {
     try {
@@ -180,7 +192,7 @@ async function startServer() {
       const recentSubmissions = (submissionTimestampsByIp.get(clientIp) || []).filter(
         (ts) => nowMs - ts < 60_000
       );
-      if (recentSubmissions.length >= 4) {
+      if (recentSubmissions.length >= 30) {
         return res.status(429).json({
           error:
             'Batas Pengiriman Tercapai: Mohon tunggu 1 menit sebelum mengirim laporan baru untuk mencegah spam.',

@@ -154,3 +154,18 @@ export async function loginOfficerAccount(
   return data.account as OfficerAccountResponse;
 }
 
+export async function seedDummyData(): Promise<ComplaintItem[]> {
+  const response = await fetch('/api/testing/seed-dummy', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+  });
+
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.error || 'Gagal memuat ulang data dummy testing.');
+  }
+
+  return Array.isArray(data.items) ? (data.items as ComplaintItem[]) : [];
+}
+
+
