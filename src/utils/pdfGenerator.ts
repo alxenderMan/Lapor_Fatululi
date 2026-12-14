@@ -44,7 +44,7 @@ const STATUS_LABELS: Record<string, string> = {
 
 export function generateOfficialReferralLetterPDF(
   item: ComplaintRecordForPDF,
-  officerName = 'Yuliana Manafe, S.IP',
+  officerName = 'Test Lurah',
   officerTitle = 'Lurah Fatululi'
 ) {
   const doc = new jsPDF({
@@ -213,7 +213,7 @@ export function generateOfficialReferralLetterPDF(
 export function generatePeriodicArchiveReportPDF(
   items: ComplaintRecordForPDF[],
   filterLabel = 'Semua Kategori & RT/RW',
-  officerName = 'Melkianus Bria, S.Sos'
+  officerName = 'Test Kasi Trantib'
 ) {
   const doc = new jsPDF({
     orientation: 'landscape',

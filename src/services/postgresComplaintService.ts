@@ -386,7 +386,7 @@ export async function seedOrResetDummyDataInPostgres(): Promise<ComplaintItem[]>
       {
         uid: 'acct-lurah',
         email: 'lurah',
-        fullName: 'Yuliana Manafe, S.IP',
+        fullName: 'Test Lurah',
         role: 'lurah',
         jabatan: 'Lurah Fatululi',
         rtNumber: '001',
@@ -396,7 +396,7 @@ export async function seedOrResetDummyDataInPostgres(): Promise<ComplaintItem[]>
       {
         uid: 'acct-trantib',
         email: 'trantib',
-        fullName: 'Melkianus Bria, S.Sos',
+        fullName: 'Test Kasi Trantib',
         role: 'kasi_trantib',
         jabatan: 'Kasi Trantib Fatululi',
         rtNumber: '014',
@@ -406,7 +406,7 @@ export async function seedOrResetDummyDataInPostgres(): Promise<ComplaintItem[]>
       {
         uid: 'acct-admin',
         email: 'admin',
-        fullName: 'Hendrikus Lulan, A.Md',
+        fullName: 'Test Admin Kelurahan',
         role: 'staf_admin',
         jabatan: 'Admin & Arsip Kelurahan',
         rtNumber: '005',
@@ -416,7 +416,7 @@ export async function seedOrResetDummyDataInPostgres(): Promise<ComplaintItem[]>
       {
         uid: 'acct-rt012',
         email: 'rt012',
-        fullName: 'Bpk. Petrus Tari (Ketua RT 012)',
+        fullName: 'Test Ketua RT 012',
         role: 'ketua_rt',
         jabatan: 'Ketua RT 012 / RW 004',
         rtNumber: '012',

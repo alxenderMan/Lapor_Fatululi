@@ -19,153 +19,8 @@ function getPool() {
   return pool;
 }
 
-// Resilient In-Memory Fallback (Used automatically if Supabase free-tier database is paused)
-let fallbackComplaints = [
-  {
-    id: 1,
-    ticketNumber: 'FTL-045',
-    nikMasked: '537104******0003',
-    reporterName: 'Yohanes B.',
-    rtNumber: '003',
-    rwNumber: '001',
-    addressDetail: 'Jl. Kali Dendeng RT 003 / RW 001, Kel. Fatululi',
-    category: 'musibah_darurat',
-    subCategory: 'Musibah / Darurat',
-    urgency: 'darurat',
-    isConfidential: false,
-    title: 'Genangan Banjir & Pohon Tumbang di Sekitar Kali Dendeng',
-    description:
-      'Air meluap ke badan jalan dan dahan pohon besar menutup akses warga RT 003 / RW 001.',
-    photoDataUrl: '',
-    qrSourcePost: 'Pos RT 003 / RW 001',
-    status: 'ditinjau_kelurahan',
-    targetAgency: 'BPBD Kota Kupang & Damkar',
-    officialLetterNumber: '400.10.2/101/KEL-FTL/XI/2026',
-    adminNotes: 'Tim Kasi Trantib telah berkoordinasi dengan Posko BPBD Kota Kupang.',
-    verifiedByName: 'Melkianus Bria, S.Sos (Kasi Trantib Fatululi)',
-    createdAt: new Date(Date.now() - 3600 * 1000 * 5).toISOString(),
-    updatedAt: new Date(Date.now() - 3600 * 1000 * 2).toISOString(),
-    logs: [
-      {
-        id: 1,
-        complaintId: 1,
-        status: 'ditinjau_kelurahan',
-        note: 'Laporan DARURAT diterima dari Pos RT 003 / RW 001 dan langsung masuk antrean prioritas Kasi Trantib & Posko Siaga.',
-        actorName: 'Sistem E-Lapor Fatululi',
-        actorRole: 'Registrasi Digital',
-        createdAt: new Date(Date.now() - 3600 * 1000 * 5).toISOString(),
-      },
-    ],
-  },
-  {
-    id: 2,
-    ticketNumber: 'FTL-2026-042',
-    nikMasked: '537104******0001',
-    reporterName: 'Pelapor Rahasia (Dilindungi Kelurahan)',
-    rtNumber: '012',
-    rwNumber: '004',
-    addressDetail: 'Wilayah RT 012 / RW 004, Kel. Fatululi (Lokasi Spesifik Dirahasiakan)',
-    category: 'khusus_rahasia',
-    subCategory: 'Khusus / Sensitif',
-    urgency: 'tinggi',
-    isConfidential: true,
-    title: 'Gangguan Ketertiban Malam & Aktivitas Meresahkan Warga',
-    description:
-      'Mohon patroli gabungan Polsek Oebobo dan Trantib Kelurahan pada jam malam di sekitar jalur kos RT 012.',
-    photoDataUrl: '',
-    qrSourcePost: 'Barcode Pos RT 012',
-    status: 'koordinasi_rt_rw',
-    targetAgency: 'Kepolisian Sektor (Polsek Oebobo) / Bhabinkamtibmas',
-    officialLetterNumber: '',
-    adminNotes: 'Identitas pelapor dirahasiakan; koordinasi tertutup dengan Bhabinkamtibmas.',
-    verifiedByName: 'Melkianus Bria, S.Sos (Kasi Trantib Fatululi)',
-    createdAt: new Date(Date.now() - 3600 * 1000 * 24).toISOString(),
-    updatedAt: new Date(Date.now() - 3600 * 1000 * 12).toISOString(),
-    logs: [
-      {
-        id: 2,
-        complaintId: 2,
-        status: 'koordinasi_rt_rw',
-        note: 'Diverifikasi oleh Kasi Trantib Fatululi untuk patroli bersama Bhabinkamtibmas.',
-        actorName: 'Melkianus Bria, S.Sos',
-        actorRole: 'Kasi Trantib Fatululi',
-        createdAt: new Date(Date.now() - 3600 * 1000 * 12).toISOString(),
-      },
-    ],
-  },
-  {
-    id: 3,
-    ticketNumber: 'FTL-039',
-    nikMasked: '537104******0008',
-    reporterName: 'Maria F.',
-    rtNumber: '008',
-    rwNumber: '003',
-    addressDetail: 'RT 008 / RW 003 • Pangkalan Oebobo',
-    category: 'subsidi_minyak_tanah',
-    subCategory: 'Subsidi Minyak',
-    urgency: 'tinggi',
-    isConfidential: false,
-    title: 'Stok Kosong / Harga di Atas HET — Pangkalan Oebobo (RT 008 / RW 003)',
-    description:
-      'Kuota minyak tanah subsidi cepat habis sebelum warga RT 008 terlayani seluruhnya.',
-    photoDataUrl: '',
-    qrSourcePost: 'Pos RT 008 / RW 003',
-    status: 'menunggu_verifikasi',
-    targetAgency: 'Disperindag Kota Kupang & Agen Pertamina',
-    officialLetterNumber: '',
-    adminNotes: 'Menunggu jadwal inspeksi lapangan ke pangkalan.',
-    verifiedByName: '',
-    createdAt: new Date(Date.now() - 3600 * 1000 * 30).toISOString(),
-    updatedAt: new Date(Date.now() - 3600 * 1000 * 30).toISOString(),
-    logs: [
-      {
-        id: 3,
-        complaintId: 3,
-        status: 'menunggu_verifikasi',
-        note: 'Laporan distribusi minyak tanah subsidi teregistrasi.',
-        actorName: 'Sistem E-Lapor Fatululi',
-        actorRole: 'Registrasi Digital',
-        createdAt: new Date(Date.now() - 3600 * 1000 * 30).toISOString(),
-      },
-    ],
-  },
-  {
-    id: 4,
-    ticketNumber: 'FTL-035',
-    nikMasked: '537104******0002',
-    reporterName: 'Kornelis N.',
-    rtNumber: '015',
-    rwNumber: '005',
-    addressDetail: 'RT 015 / RW 005 Kel. Fatululi',
-    category: 'umum_lingkungan',
-    subCategory: 'Umum / Batas Tanah',
-    urgency: 'normal',
-    isConfidential: false,
-    title: 'Sengketa Batas Lahan Pekarangan & Saluran Air Warga',
-    description:
-      'Permohonan mediasi batas tanah dan perbaikan saluran drainase antar warga RT 015.',
-    photoDataUrl: '',
-    qrSourcePost: 'PORTAL-UTAMA',
-    status: 'diteruskan_instansi',
-    targetAgency: 'Internal Kelurahan Fatululi / Mediasi RT-RW',
-    officialLetterNumber: '400.10.2/104/KEL-FTL/XI/2026',
-    adminNotes: 'Surat Pengantar Mediasi telah diterbitkan dan ditandatangani Lurah Fatululi.',
-    verifiedByName: 'Yuliana Manafe, S.IP (Lurah Fatululi)',
-    createdAt: new Date(Date.now() - 3600 * 1000 * 48).toISOString(),
-    updatedAt: new Date(Date.now() - 3600 * 1000 * 20).toISOString(),
-    logs: [
-      {
-        id: 4,
-        complaintId: 4,
-        status: 'diteruskan_instansi',
-        note: 'Surat Pengantar Mediasi resmi diterbitkan Kelurahan Fatululi.',
-        actorName: 'Yuliana Manafe, S.IP',
-        actorRole: 'Lurah Fatululi',
-        createdAt: new Date(Date.now() - 3600 * 1000 * 20).toISOString(),
-      },
-    ],
-  },
-];
+// In-Memory Fallback (starts empty at 0 complaints for a newly launched portal)
+let fallbackComplaints = [];
 
 let fallbackOfficers = [];
 
@@ -724,7 +579,10 @@ export default async function handler(req, res) {
           .json({ complaint: mapComplaintRow(updateRes.rows[0], updatedLogs.rows, true) });
       } catch {
         const idx = fallbackComplaints.findIndex((c) => c.id === complaintId);
-        const target = idx >= 0 ? fallbackComplaints[idx] : fallbackComplaints[0];
+        if (idx < 0) {
+          return res.status(404).json({ error: 'Data pengaduan tidak ditemukan.' });
+        }
+        const target = fallbackComplaints[idx];
         const updatedItem = {
           ...target,
           status: String(status),

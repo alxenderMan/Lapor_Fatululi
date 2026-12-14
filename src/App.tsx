@@ -52,7 +52,6 @@ import {
   updateComplaintStatus,
   registerOfficerAccount,
   loginOfficerAccount,
-  seedDummyData,
 } from './services/complaintService.ts';
 
 interface ActiveOfficerSession {
@@ -82,7 +81,7 @@ const PRESET_OFFICER_ACCOUNTS: ActiveOfficerSession[] = [
     username: 'lurah',
     password: 'Fatululi#Lurah2026',
     securityToken: 'FTL-SEC-LURAH-2026',
-    name: 'Yuliana Manafe, S.IP',
+    name: 'Test Lurah',
     jabatan: 'Lurah Fatululi',
     role: 'lurah',
     nipOrCode: '197808192005012008',
@@ -92,7 +91,7 @@ const PRESET_OFFICER_ACCOUNTS: ActiveOfficerSession[] = [
     username: 'trantib',
     password: 'Fatululi#Trantib2026',
     securityToken: 'FTL-SEC-TRANTIB-2026',
-    name: 'Melkianus Bria, S.Sos',
+    name: 'Test Kasi Trantib',
     jabatan: 'Kasi Trantib Fatululi',
     role: 'kasi_trantib',
     nipOrCode: '198204122009031004',
@@ -102,7 +101,7 @@ const PRESET_OFFICER_ACCOUNTS: ActiveOfficerSession[] = [
     username: 'admin',
     password: 'Fatululi#Admin2026',
     securityToken: 'FTL-SEC-ADMIN-2026',
-    name: 'Hendrikus Lulan, A.Md',
+    name: 'Test Admin Kelurahan',
     jabatan: 'Admin & Arsip Kelurahan',
     role: 'staf_admin',
     nipOrCode: '199110042015031002',
@@ -112,7 +111,7 @@ const PRESET_OFFICER_ACCOUNTS: ActiveOfficerSession[] = [
     username: 'rt012',
     password: 'Fatululi#RT2026',
     securityToken: 'FTL-SEC-RT012-2026',
-    name: 'Bpk. Petrus Tari (Ketua RT 012)',
+    name: 'Test Ketua RT 012',
     jabatan: 'Ketua RT 012 / RW 004',
     role: 'ketua_rt',
     nipOrCode: 'RT012-FATULULI',
@@ -171,14 +170,6 @@ const DUMMY_COMPLAINT_SCENARIOS = [
   },
 ];
 
-const DUMMY_NIK_SAMPLES = [
-  { nik: '5371040911880003', name: 'Yohanes B.', ticket: 'FTL-045', rt: '003' },
-  { nik: '5371042107790002', name: 'Kornelis Ndun (Rahasia)', ticket: 'FTL-2026-042', rt: '012' },
-  { nik: '5371045203900001', name: 'Maria L.', ticket: 'FTL-039', rt: '008' },
-  { nik: '5371041904820006', name: 'Hendrikus T.', ticket: 'FTL-035', rt: '015' },
-  { nik: '5371041508850004', name: 'Dominggus Takaeb', ticket: 'FTL-050', rt: '014' },
-  { nik: '5371042802920007', name: 'Agustina Neno', ticket: 'FTL-052', rt: '012' },
-];
 
 const PRESET_FOLLOWUP_NOTES = [
   {
@@ -314,10 +305,9 @@ export default function App() {
   // PostgreSQL Complaints State
   const [complaints, setComplaints] = useState<ComplaintItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
-  const [seedingDummy, setSeedingDummy] = useState<boolean>(false);
 
   // Citizen Tracking State
-  const [searchInput, setSearchInput] = useState<string>('FTL-2026-042');
+  const [searchInput, setSearchInput] = useState<string>('');
   const [trackedComplaint, setTrackedComplaint] = useState<ComplaintItem | null>(null);
   const [matchedTrackItems, setMatchedTrackItems] = useState<ComplaintItem[]>([]);
   const [trackSearchMessage, setTrackSearchMessage] = useState<{
@@ -613,27 +603,11 @@ export default function App() {
     showToast('Sesi aparat telah ditutup. Kembali ke halaman publik.');
   };
 
-  // Refresh / Load Default Data Handler
-  const handleResetDummyData = async () => {
-    setSeedingDummy(true);
-    try {
-      const items = await seedDummyData();
-      setComplaints(items);
-      if (items.length > 0) {
-        setTrackedComplaint(items[0]);
-        setSelectedLetterTicketId(items[0].id);
-      }
-      setMatchedTrackItems([]);
-      setTrackSearchMessage({
-        type: 'info',
-        text: `Daftar pengaduan masyarakat berhasil diperbarui (${items.length} laporan terdaftar).`,
-      });
-      showToast('Data layanan pengaduan berhasil disegarkan.');
-    } catch (err: any) {
-      showToast(err.message || 'Gagal memperbarui data pengaduan.');
-    } finally {
-      setSeedingDummy(false);
-    }
+  // Refresh Live Complaints Data Handler
+  const handleRefreshComplaints = async () => {
+    await loadComplaints();
+    setMatchedTrackItems([]);
+    showToast('Data layanan pengaduan berhasil disegarkan.');
   };
 
   // Search Ticket or 16-Digit NIK Handler
@@ -981,8 +955,8 @@ export default function App() {
           1. STICKY PURE WHITE NAVBAR (Mengikuti Struktur Referensi)
          ===================================================================== */}
       {activeScreen !== 'admin_panel' && (
-        <header className="sticky top-0 z-40 bg-white border-b border-neutral-200">
-          <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-xs border-b border-neutral-200">
+          <div className="max-w-7xl mx-auto px-6 h-18 flex items-center justify-between gap-6">
             {/* Left Institutional Brand Lockup */}
             <button
               type="button"
@@ -991,59 +965,54 @@ export default function App() {
                 setCitizenTab('buat_laporan');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className="flex items-center gap-3 text-left group cursor-pointer"
+              className="flex flex-col text-left cursor-pointer shrink-0"
             >
-              <div className="flex flex-col">
-                <div className="text-2xl sm:text-[26px] font-black tracking-tighter leading-none text-neutral-950 flex items-center">
-                  <span>LAPOR</span>
-                  <span className="text-[#E11D2E] ml-1.5">FTL</span>
-                </div>
-                <span className="text-[10px] font-bold uppercase tracking-widest text-neutral-500 mt-1">
-                  Kelurahan Fatululi • Kota Kupang
-                </span>
-              </div>
+              <span className="text-xl sm:text-2xl font-black tracking-tight leading-none text-neutral-950 flex items-center whitespace-nowrap">
+                <span>LAPOR</span>
+                <span className="text-[#E11D2E] ml-1.5">FATULULI</span>
+              </span>
+              <span className="text-[11px] font-medium text-neutral-500 mt-1 whitespace-nowrap">
+                Kelurahan Fatululi · Kota Kupang
+              </span>
             </button>
 
             {/* Right Navigation Links + Search + Login Officer Trigger */}
-            <div className="flex items-center gap-2 sm:gap-6">
+            <div className="flex items-center gap-3 sm:gap-5">
               <nav className="hidden lg:flex items-center gap-6">
                 <button
                   type="button"
                   onClick={() => scrollToWorkspace('buat_laporan')}
-                  className={`text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                  className={`text-xs font-semibold tracking-wide transition-colors cursor-pointer whitespace-nowrap shrink-0 pb-0.5 border-b-2 ${
                     activeScreen === 'portal_warga' && citizenTab === 'buat_laporan'
-                      ? 'text-[#E11D2E]'
-                      : 'text-neutral-700 hover:text-[#E11D2E]'
+                      ? 'text-[#E11D2E] border-[#E11D2E]'
+                      : 'text-neutral-700 border-transparent hover:text-neutral-950 hover:border-neutral-300'
                   }`}
                 >
-                  <span>Buat Pengaduan</span>
-                  <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+                  Buat Pengaduan
                 </button>
 
                 <button
                   type="button"
                   onClick={() => scrollToWorkspace('lacak_status')}
-                  className={`text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                  className={`text-xs font-semibold tracking-wide transition-colors cursor-pointer whitespace-nowrap shrink-0 pb-0.5 border-b-2 ${
                     activeScreen === 'portal_warga' && citizenTab === 'lacak_status'
-                      ? 'text-[#E11D2E]'
-                      : 'text-neutral-700 hover:text-[#E11D2E]'
+                      ? 'text-[#E11D2E] border-[#E11D2E]'
+                      : 'text-neutral-700 border-transparent hover:text-neutral-950 hover:border-neutral-300'
                   }`}
                 >
-                  <span>Lacak Status ({complaints.length})</span>
-                  <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+                  Lacak Status ({complaints.length})
                 </button>
 
                 <button
                   type="button"
                   onClick={() => scrollToWorkspace('aduan_subsidi')}
-                  className={`text-xs font-bold uppercase tracking-wider inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                  className={`text-xs font-semibold tracking-wide transition-colors cursor-pointer whitespace-nowrap shrink-0 pb-0.5 border-b-2 ${
                     activeScreen === 'portal_warga' && citizenTab === 'aduan_subsidi'
-                      ? 'text-[#E11D2E]'
-                      : 'text-neutral-700 hover:text-[#E11D2E]'
+                      ? 'text-[#E11D2E] border-[#E11D2E]'
+                      : 'text-neutral-700 border-transparent hover:text-neutral-950 hover:border-neutral-300'
                   }`}
                 >
-                  <span>Subsidi Minyak</span>
-                  <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+                  Subsidi Minyak
                 </button>
 
                 <button
@@ -1057,10 +1026,9 @@ export default function App() {
                       });
                     }, 50);
                   }}
-                  className="text-xs font-bold uppercase tracking-wider text-neutral-700 hover:text-[#E11D2E] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="text-xs font-semibold tracking-wide text-neutral-700 hover:text-neutral-950 border-b-2 border-transparent hover:border-neutral-300 pb-0.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
-                  <span>Syarat & Pos QR</span>
-                  <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+                  Syarat &amp; Pos QR
                 </button>
 
                 <button
@@ -1074,10 +1042,9 @@ export default function App() {
                       });
                     }, 50);
                   }}
-                  className="text-xs font-bold uppercase tracking-wider text-neutral-700 hover:text-[#E11D2E] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="text-xs font-semibold tracking-wide text-neutral-700 hover:text-neutral-950 border-b-2 border-transparent hover:border-neutral-300 pb-0.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
-                  <span>Perlindungan</span>
-                  <ChevronDown className="w-3.5 h-3.5 opacity-70" />
+                  Perlindungan
                 </button>
               </nav>
 
@@ -1086,7 +1053,7 @@ export default function App() {
                 type="button"
                 onClick={() => scrollToWorkspace('lacak_status')}
                 title="Cari & Lacak Nomor Tiket Pengaduan"
-                className="p-2 text-neutral-800 hover:text-[#E11D2E] transition-colors cursor-pointer"
+                className="p-2 text-neutral-700 hover:text-[#E11D2E] transition-colors cursor-pointer shrink-0"
               >
                 <Search className="w-4 h-4" />
               </button>
@@ -1102,26 +1069,20 @@ export default function App() {
                   }
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="px-3.5 py-2 rounded-sm bg-[#E11D2E] hover:bg-red-700 text-white font-extrabold text-xs uppercase tracking-wider inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="px-4 py-2 rounded-sm bg-[#E11D2E] hover:bg-red-700 text-white font-bold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <UserCheck className="w-3.5 h-3.5" />
-                <span>{officerSession ? 'Dashboard Admin' : 'Login Admin'}</span>
+                <span>{officerSession ? 'Dashboard Admin' : 'Portal Petugas'}</span>
               </button>
 
-              {/* Dropdown Menu / Officer Login Button */}
-              <div className="relative flex flex-col items-end">
+              {/* Compact Mobile/Secondary Menu Dropdown */}
+              <div className="relative flex flex-col items-end lg:hidden">
                 <button
                   type="button"
                   onClick={() => setIsPublicMenuOpen((prev) => !prev)}
-                  className="px-4 py-2 rounded-sm bg-[#1A1A1D] hover:bg-[#262629] text-white font-bold text-xs uppercase tracking-wider inline-flex items-center gap-2.5 transition-colors cursor-pointer"
+                  className="px-3 py-2 rounded-sm bg-[#1A1A1D] hover:bg-[#262629] text-white font-bold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
-                  <span>
-                    {officerSession
-                      ? `Panel ${officerSession.jabatan.split(' ')[0]}`
-                      : activeScreen === 'login_aparat'
-                      ? 'Login Petugas'
-                      : 'Menu Layanan'}
-                  </span>
+                  <span>Menu</span>
                   <ChevronDown
                     className={`w-3.5 h-3.5 text-white transition-transform duration-200 ${
                       isPublicMenuOpen ? 'rotate-180' : ''
@@ -1135,14 +1096,14 @@ export default function App() {
                       className="fixed inset-0 z-30"
                       onClick={() => setIsPublicMenuOpen(false)}
                     />
-                    <div className="absolute right-0 top-full mt-2 z-40 w-56 bg-[#111113] p-2 rounded-sm border border-neutral-800 shadow-2xl flex flex-col gap-1">
+                    <div className="absolute right-0 top-full mt-2 z-40 w-56 bg-[#111113] p-2 rounded-sm border border-neutral-800 shadow-xl flex flex-col gap-1">
                       <button
                         type="button"
                         onClick={() => {
                           setIsPublicMenuOpen(false);
                           scrollToWorkspace('buat_laporan');
                         }}
-                        className={`w-full text-left px-3.5 py-2.5 text-xs font-bold transition-colors cursor-pointer ${
+                        className={`w-full text-left px-3.5 py-2.5 text-xs font-semibold transition-colors cursor-pointer ${
                           activeScreen === 'portal_warga' && citizenTab === 'buat_laporan'
                             ? 'bg-[#E11D2E] text-white'
                             : 'text-neutral-200 hover:bg-neutral-800'
@@ -1157,13 +1118,13 @@ export default function App() {
                           setIsPublicMenuOpen(false);
                           scrollToWorkspace('lacak_status');
                         }}
-                        className={`w-full text-left px-3.5 py-2.5 text-xs font-bold transition-colors cursor-pointer ${
+                        className={`w-full text-left px-3.5 py-2.5 text-xs font-semibold transition-colors cursor-pointer ${
                           activeScreen === 'portal_warga' && citizenTab === 'lacak_status'
                             ? 'bg-[#E11D2E] text-white'
                             : 'text-neutral-200 hover:bg-neutral-800'
                         }`}
                       >
-                        Pelacakan Status Tiket
+                        Lacak Status Tiket
                       </button>
 
                       <button
@@ -1172,7 +1133,7 @@ export default function App() {
                           setIsPublicMenuOpen(false);
                           scrollToWorkspace('aduan_subsidi');
                         }}
-                        className={`w-full text-left px-3.5 py-2.5 text-xs font-bold transition-colors cursor-pointer ${
+                        className={`w-full text-left px-3.5 py-2.5 text-xs font-semibold transition-colors cursor-pointer ${
                           activeScreen === 'portal_warga' && citizenTab === 'aduan_subsidi'
                             ? 'bg-[#E11D2E] text-white'
                             : 'text-neutral-200 hover:bg-neutral-800'
@@ -1191,7 +1152,7 @@ export default function App() {
                               setActiveScreen('admin_panel');
                               setIsPublicMenuOpen(false);
                             }}
-                            className="w-full text-left px-3.5 py-2.5 text-xs font-bold bg-neutral-800 text-amber-400 hover:bg-neutral-700 transition-colors cursor-pointer"
+                            className="w-full text-left px-3.5 py-2.5 text-xs font-semibold bg-neutral-800 text-amber-400 hover:bg-neutral-700 transition-colors cursor-pointer"
                           >
                             Dashboard ({officerSession.jabatan})
                           </button>
@@ -1201,9 +1162,9 @@ export default function App() {
                               setIsPublicMenuOpen(false);
                               handleOfficerLogout();
                             }}
-                            className="w-full text-left px-3.5 py-2.5 text-xs font-bold bg-red-950/90 text-red-200 hover:bg-red-900 inline-flex items-center justify-between transition-colors cursor-pointer"
+                            className="w-full text-left px-3.5 py-2.5 text-xs font-semibold bg-red-950/90 text-red-200 hover:bg-red-900 inline-flex items-center justify-between transition-colors cursor-pointer"
                           >
-                            <span>Logout Aparat</span>
+                            <span>Keluar</span>
                             <LogOut className="w-3.5 h-3.5 text-red-300" />
                           </button>
                         </>
@@ -1215,13 +1176,13 @@ export default function App() {
                             setIsPublicMenuOpen(false);
                             window.scrollTo({ top: 0, behavior: 'smooth' });
                           }}
-                          className={`w-full text-left px-3.5 py-2.5 text-xs font-bold transition-colors cursor-pointer ${
+                          className={`w-full text-left px-3.5 py-2.5 text-xs font-semibold transition-colors cursor-pointer ${
                             activeScreen === 'login_aparat'
                               ? 'bg-[#E11D2E] text-white'
                               : 'text-neutral-200 hover:bg-neutral-800'
                           }`}
                         >
-                          Login Pegawai / Lurah
+                          Masuk Portal Petugas
                         </button>
                       )}
                     </div>
@@ -1235,7 +1196,7 @@ export default function App() {
 
       {/* Global Feedback Toast */}
       {toastBanner && (
-        <div className="fixed bottom-6 right-6 z-50 bg-[#0B0B0C] text-white px-5 py-3.5 rounded-sm shadow-2xl border-l-4 border-[#E11D2E] flex items-center gap-3 text-xs font-semibold max-w-md">
+        <div className="fixed bottom-6 right-6 z-50 bg-[#0B0B0C] text-white px-5 py-3.5 rounded-sm shadow-xl border border-neutral-700 flex items-center gap-3 text-xs font-semibold max-w-md">
           <CheckCircle2 className="w-4 h-4 text-[#E11D2E] shrink-0" />
           <span>{toastBanner}</span>
         </div>
@@ -1281,42 +1242,42 @@ export default function App() {
                   </h1>
 
                   <p className="text-sm sm:text-base text-neutral-200 leading-relaxed max-w-2xl font-normal">
-                    Pemerintah Kelurahan Fatululi (Kecamatan Oebobo, Kota Kupang) membuka layanan
-                    publik bagi masyarakat yang ingin melaporkan permasalahan lingkungan, ketertiban
+                    Pemerintah Kelurahan Fatululi (Kecamatan Oebobo, Kota Kupang) menyediakan saluran
+                    pengaduan publik bagi warga untuk melaporkan permasalahan lingkungan, ketertiban
                     umum, distribusi minyak tanah subsidi, maupun kondisi darurat secara transparan
-                    dan terintegrasi langsung dengan RT/RW setempat, yaitu:
+                    dan terkoordinasi bersama RT/RW setempat.
                   </p>
 
                   {/* Live Transparency Counters Bar */}
                   <div className="pt-2 flex flex-wrap items-center gap-6 text-xs">
                     <div>
                       <span className="text-2xl font-black text-white tabular-nums block">
-                        {Math.max(48, complaints.length + 44)}
+                        {complaints.length}
                       </span>
                       <span className="text-neutral-400">Laporan Teregistrasi</span>
                     </div>
                     <div className="h-8 w-px bg-neutral-700" />
                     <div>
                       <span className="text-2xl font-black text-[#E11D2E] tabular-nums block">
-                        {Math.max(3, countInProgress)}
+                        {countInProgress}
                       </span>
                       <span className="text-neutral-400">Sedang Ditindaklanjuti</span>
                     </div>
                     <div className="h-8 w-px bg-neutral-700" />
                     <div>
                       <span className="text-2xl font-black text-white tabular-nums block">
-                        {Math.max(36, countResolved + 35)}
+                        {countResolved}
                       </span>
-                      <span className="text-neutral-400">Selesai & Diarsipkan</span>
+                      <span className="text-neutral-400">Selesai &amp; Diarsipkan</span>
                     </div>
                   </div>
                 </div>
 
-                {/* Right Column: Thin-Bordered Quick Info & Action Box ("Create Report From:" style) */}
+                {/* Right Column: Thin-Bordered Quick Info & Action Box */}
                 <div className="lg:col-span-5 flex lg:justify-end">
-                  <div className="w-full max-w-md border border-neutral-500/80 bg-[#121214]/90 p-6 sm:p-7">
+                  <div className="w-full max-w-md border border-neutral-600/80 bg-[#121214]/90 p-6 sm:p-7">
                     <h2 className="text-base font-extrabold text-white tracking-tight mb-5">
-                      Saluran Resmi & Lacak Tiket:
+                      Saluran Resmi &amp; Pelacakan Tiket
                     </h2>
 
                     <div className="space-y-3.5 text-xs sm:text-sm">
@@ -1325,9 +1286,9 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => scrollToWorkspace('buat_laporan')}
-                          className="text-[#E11D2E] hover:underline font-medium text-left truncate cursor-pointer"
+                          className="text-neutral-100 hover:text-[#E11D2E] hover:underline font-medium text-left truncate cursor-pointer"
                         >
-                          https://lapor-fatululi.vercel.app/
+                          Portal Pengaduan Daring Kelurahan Fatululi
                         </button>
                       </div>
 
@@ -1356,7 +1317,7 @@ export default function App() {
                           type="text"
                           value={searchInput}
                           onChange={(e) => setSearchInput(e.target.value)}
-                          placeholder="FTL-2026-042 atau 16 digit NIK"
+                          placeholder="Nomor tiket atau 16 digit NIK"
                           className="flex-1 bg-[#1F1F23] border border-neutral-700 text-white px-3.5 py-2.5 text-xs font-semibold placeholder:text-neutral-500 focus:outline-none focus:border-[#E11D2E]"
                         />
                         <button
@@ -1368,17 +1329,23 @@ export default function App() {
                       </form>
 
                       <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px] text-neutral-400">
-                        <span>Tiket terbaru:</span>
-                        {complaints.slice(0, 6).map((c) => (
-                          <button
-                            key={c.id}
-                            type="button"
-                            onClick={() => executeTrackLookup(c.ticketNumber, true)}
-                            className="px-2 py-0.5 bg-neutral-800 hover:bg-[#E11D2E] text-neutral-200 hover:text-white font-mono text-[10px] transition-colors cursor-pointer"
-                          >
-                            #{c.ticketNumber.replace('FTL-2026-', 'FTL-')}
-                          </button>
-                        ))}
+                        {complaints.length > 0 ? (
+                          <>
+                            <span>Tiket terbaru:</span>
+                            {complaints.slice(0, 6).map((c) => (
+                              <button
+                                key={c.id}
+                                type="button"
+                                onClick={() => executeTrackLookup(c.ticketNumber, true)}
+                                className="px-2 py-0.5 bg-neutral-800 hover:bg-[#E11D2E] text-neutral-200 hover:text-white font-mono text-[10px] transition-colors cursor-pointer"
+                              >
+                                #{c.ticketNumber.replace('FTL-2026-', 'FTL-')}
+                              </button>
+                            ))}
+                          </>
+                        ) : (
+                          <span>Belum ada pengaduan yang masuk saat ini.</span>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -1576,13 +1543,13 @@ export default function App() {
                     </div>
 
                     {/* Panduan & Contoh Pengisian Cepat Laporan Warga */}
-                    <div className="mb-6 p-4 bg-[#F7F7F7] border border-neutral-300 border-l-4 border-l-[#E11D2E]">
+                    <div className="mb-6 p-4 bg-[#F9F9F9] border border-neutral-200">
                       <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
                         <span className="text-xs font-extrabold text-neutral-900">
                           Contoh Format Pengaduan Warga (Klik untuk Mengisi Contoh Laporan):
                         </span>
                         <span className="text-[11px] text-neutral-500">
-                          Memudahkan warga memahami format pelaporan yang lengkap & jelas
+                          Membantu warga menyusun laporan yang jelas dan lengkap
                         </span>
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
@@ -1602,7 +1569,7 @@ export default function App() {
                               setGeneralFeedback(null);
                               showToast(`Contoh format "${dummy.label}" telah dimuat ke formulir.`);
                             }}
-                            className="p-2.5 text-left bg-white hover:bg-[#262629] hover:text-white border border-neutral-300 transition-colors cursor-pointer group"
+                            className="p-2.5 text-left bg-white hover:bg-[#262629] hover:text-white border border-neutral-200 transition-colors cursor-pointer group"
                           >
                             <div className="text-[11px] font-extrabold text-[#E11D2E] group-hover:text-red-400">
                               {dummy.label}
@@ -1611,7 +1578,7 @@ export default function App() {
                               {dummy.title}
                             </div>
                             <div className="text-[10px] text-neutral-500 group-hover:text-neutral-300 mt-0.5">
-                              Wilayah RT {dummy.rt} / RW {dummy.rw} • {dummy.name}
+                              RT {dummy.rt} / RW {dummy.rw} · {dummy.name}
                             </div>
                           </button>
                         ))}
@@ -1620,10 +1587,10 @@ export default function App() {
 
                     {generalFeedback && (
                       <div
-                        className={`mb-6 p-5 border-l-4 text-xs font-medium flex flex-wrap items-center justify-between gap-4 ${
+                        className={`mb-6 p-5 border text-xs font-medium flex flex-wrap items-center justify-between gap-4 ${
                           generalFeedback.type === 'success'
-                            ? 'bg-emerald-50/70 border-emerald-600 text-neutral-900'
-                            : 'bg-red-50 border-[#E11D2E] text-red-950'
+                            ? 'bg-emerald-50/70 border-emerald-300 text-neutral-900'
+                            : 'bg-red-50 border-red-300 text-red-950'
                         }`}
                       >
                         <div>
@@ -1901,7 +1868,7 @@ export default function App() {
                         type="text"
                         value={searchInput}
                         onChange={(e) => setSearchInput(e.target.value)}
-                        placeholder="Masukkan Nomor Tiket (contoh: FTL-045 / FTL-2026-042) atau 16 digit NIK KTP..."
+                        placeholder="Masukkan Nomor Tiket Pengaduan atau 16 digit NIK KTP..."
                         className="flex-1 bg-[#F7F7F7] border border-neutral-300 px-4 py-3 text-xs sm:text-sm font-bold text-neutral-900 focus:outline-none focus:border-[#E11D2E] focus:bg-white"
                       />
                       <button
@@ -1915,10 +1882,10 @@ export default function App() {
                     {/* Search Feedback Message */}
                     {trackSearchMessage && (
                       <div
-                        className={`mt-4 p-3.5 border-l-4 text-xs font-bold flex flex-wrap items-center justify-between gap-2 ${
+                        className={`mt-4 p-3.5 border text-xs font-bold flex flex-wrap items-center justify-between gap-2 ${
                           trackSearchMessage.type === 'error'
-                            ? 'bg-red-50 border-[#E11D2E] text-red-950'
-                            : 'bg-neutral-100 border-emerald-600 text-neutral-900'
+                            ? 'bg-red-50 border-red-300 text-red-950'
+                            : 'bg-emerald-50/60 border-emerald-300 text-neutral-900'
                         }`}
                       >
                         <span>{trackSearchMessage.text}</span>
@@ -1943,58 +1910,53 @@ export default function App() {
                       </div>
                     )}
 
-                    {/* Daftar Tiket Pengaduan Terdaftar & Pencarian Cepat NIK */}
-                    <div className="mt-4 p-4 bg-[#F7F7F7] border border-neutral-300 space-y-3">
-                      <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-neutral-700">
-                        <span className="font-extrabold text-neutral-950 mr-1">
-                          Nomor Tiket Pengaduan Terdaftar:
-                        </span>
-                        {complaints.slice(0, 8).map((c) => (
-                          <button
-                            key={c.id}
-                            type="button"
-                            onClick={() => executeTrackLookup(c.ticketNumber, false)}
-                            className={`px-3 py-1 font-mono font-bold transition-colors cursor-pointer ${
-                              activeTracked?.id === c.id
-                                ? 'bg-[#E11D2E] text-white'
-                                : 'bg-white border border-neutral-300 text-neutral-800 hover:bg-neutral-200'
-                            }`}
-                          >
-                            #{c.ticketNumber.replace('FTL-2026-', 'FTL-')}
-                          </button>
-                        ))}
+                    {/* Daftar Tiket Pengaduan Terdaftar (hanya muncul jika sudah ada laporan masuk) */}
+                    {complaints.length > 0 && (
+                      <div className="mt-4 p-4 bg-[#F7F7F7] border border-neutral-300">
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-neutral-700">
+                          <span className="font-extrabold text-neutral-950 mr-1">
+                            Nomor Tiket Pengaduan Terdaftar:
+                          </span>
+                          {complaints.slice(0, 8).map((c) => (
+                            <button
+                              key={c.id}
+                              type="button"
+                              onClick={() => executeTrackLookup(c.ticketNumber, false)}
+                              className={`px-3 py-1 font-mono font-bold transition-colors cursor-pointer ${
+                                activeTracked?.id === c.id
+                                  ? 'bg-[#E11D2E] text-white'
+                                  : 'bg-white border border-neutral-300 text-neutral-800 hover:bg-neutral-200'
+                              }`}
+                            >
+                              #{c.ticketNumber.replace('FTL-2026-', 'FTL-')}
+                            </button>
+                          ))}
+                        </div>
                       </div>
+                    )}
 
-                      <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-neutral-700 pt-2 border-t border-neutral-200">
-                        <span className="font-extrabold text-neutral-950 mr-1">
-                          Cari Berdasarkan NIK Pelapor Terdaftar:
-                        </span>
-                        {DUMMY_NIK_SAMPLES.map((sample) => (
-                          <button
-                            key={sample.nik}
-                            type="button"
-                            onClick={() => executeTrackLookup(sample.nik, false)}
-                            className={`px-2.5 py-1 font-mono text-[11px] font-bold transition-colors cursor-pointer ${
-                              searchInput === sample.nik
-                                ? 'bg-[#262629] text-white border border-[#E11D2E]'
-                                : 'bg-white border border-neutral-300 text-neutral-800 hover:bg-neutral-200'
-                            }`}
-                          >
-                            {sample.nik} ({sample.name})
-                          </button>
-                        ))}
+                    {!activeTracked && (
+                      <div className="mt-6 p-6 bg-[#F9F9F9] border border-neutral-200 text-center space-y-2">
+                        <p className="text-sm font-extrabold text-neutral-900">
+                          Belum Ada Pengaduan Masuk
+                        </p>
+                        <p className="text-xs text-neutral-600 max-w-xl mx-auto leading-relaxed">
+                          Saat ini belum ada laporan warga yang terdaftar. Setelah Anda atau warga
+                          mengirim pengaduan melalui tab Buat Pengaduan, nomor tiket dan status
+                          penanganannya akan langsung tampil di halaman ini.
+                        </p>
                       </div>
-                    </div>
+                    )}
 
                     {/* Active Ticket Summary Box */}
                     {activeTracked && (
-                      <div className="mt-6 bg-[#262629] text-white border-l-4 border-[#E11D2E] p-6">
+                      <div className="mt-6 bg-[#262629] text-white border border-neutral-700 p-6">
                         <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-neutral-700">
                           <div>
-                            <span className="text-[11px] font-extrabold text-[#E11D2E] uppercase tracking-wider block">
+                            <span className="text-[11px] font-bold text-[#E11D2E] tracking-wide block">
                               {activeTracked.isConfidential ||
                               activeTracked.category === 'khusus_rahasia'
-                                ? 'Kategori Khusus / Rahasia (Privasi Pelapor Dilindungi)'
+                                ? 'Kategori Khusus / Rahasia · Privasi Pelapor Dilindungi'
                                 : activeTracked.category === 'subsidi_minyak_tanah'
                                 ? 'Kategori Distribusi Subsidi Minyak Tanah'
                                 : activeTracked.category === 'musibah_darurat'
@@ -2032,17 +1994,17 @@ export default function App() {
                         </div>
 
                         <div className="mt-4">
-                          <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400 block mb-1">
-                            Uraian / Kronologi Laporan Warga:
+                          <span className="text-[11px] font-bold tracking-wide text-neutral-400 block mb-1">
+                            Uraian Kronologi Laporan Warga
                           </span>
-                          <p className="text-xs sm:text-sm text-neutral-200 leading-relaxed">
+                          <p className="text-xs sm:text-sm text-neutral-200 leading-relaxed max-w-3xl">
                             {activeTracked.description}
                           </p>
                         </div>
 
                         <div className="mt-5 pt-4 border-t border-neutral-700 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
                           <div className="bg-[#1F1F23] p-3 border border-neutral-700/80">
-                            <span className="text-neutral-400 block text-[11px]">Identitas Pelapor:</span>
+                            <span className="text-neutral-400 block text-[11px]">Identitas Pelapor</span>
                             <span className="font-bold text-white block mt-0.5">
                               {activeTracked.isConfidential || activeTracked.category === 'khusus_rahasia'
                                 ? 'Identitas Dirahasiakan'
@@ -2053,7 +2015,7 @@ export default function App() {
                             </span>
                           </div>
                           <div className="bg-[#1F1F23] p-3 border border-neutral-700/80">
-                            <span className="text-neutral-400 block text-[11px]">Lokasi Wilayah:</span>
+                            <span className="text-neutral-400 block text-[11px]">Lokasi Wilayah</span>
                             <span className="font-bold text-white block mt-0.5">
                               RT {activeTracked.rtNumber} / RW {activeTracked.rwNumber}
                             </span>
@@ -2062,13 +2024,13 @@ export default function App() {
                             </span>
                           </div>
                           <div className="bg-[#1F1F23] p-3 border border-neutral-700/80">
-                            <span className="text-neutral-400 block text-[11px]">Unit / Instansi Penanganan:</span>
+                            <span className="text-neutral-400 block text-[11px]">Unit / Instansi Penanganan</span>
                             <span className="font-bold text-white block mt-0.5">
                               {activeTracked.targetAgency || 'Internal Kelurahan Fatululi'}
                             </span>
                           </div>
                           <div className="bg-[#1F1F23] p-3 border border-neutral-700/80">
-                            <span className="text-neutral-400 block text-[11px]">Nomor Surat Pengantar:</span>
+                            <span className="text-neutral-400 block text-[11px]">Nomor Surat Pengantar</span>
                             <span className="font-mono font-bold text-[#E11D2E] block mt-0.5">
                               {activeTracked.officialLetterNumber || 'Dalam Proses Verifikasi'}
                             </span>
@@ -2076,10 +2038,10 @@ export default function App() {
                         </div>
 
                         {/* Latest Officer Notes & Action Buttons */}
-                        <div className="mt-4 p-4 bg-[#1A1A1D] border-l-4 border-[#E11D2E] flex flex-wrap items-center justify-between gap-4">
+                        <div className="mt-4 p-4 bg-[#1A1A1D] border border-neutral-700 flex flex-wrap items-center justify-between gap-4">
                           <div className="text-xs space-y-1 max-w-2xl">
-                            <span className="text-[#E11D2E] font-extrabold uppercase tracking-wider block text-[11px]">
-                              Keterangan Resmi Tindak Lanjut Kelurahan:
+                            <span className="text-[#E11D2E] font-bold tracking-wide block text-[11px]">
+                              Keterangan Resmi Tindak Lanjut Kelurahan
                             </span>
                             <p className="text-neutral-100 font-medium leading-relaxed">
                               {activeTracked.adminNotes ||
@@ -2087,7 +2049,7 @@ export default function App() {
                             </p>
                             {activeTracked.verifiedByName && (
                               <span className="block text-[11px] text-emerald-400 font-semibold pt-0.5">
-                                Pejabat / Petugas Verifikator: {activeTracked.verifiedByName}
+                                Petugas Verifikator: {activeTracked.verifiedByName}
                               </span>
                             )}
                           </div>
@@ -2102,7 +2064,7 @@ export default function App() {
                                 );
                                 showToast(`Bukti / Surat Pengantar #${activeTracked.ticketNumber} diunduh (.PDF)`);
                               }}
-                              className="px-3.5 py-2.5 bg-white hover:bg-neutral-200 text-neutral-950 font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                              className="px-3.5 py-2.5 bg-white hover:bg-neutral-200 text-neutral-950 font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                             >
                               <Printer className="w-3.5 h-3.5 text-[#E11D2E]" />
                               <span>Unduh Surat Pengantar (.PDF)</span>
@@ -2124,7 +2086,7 @@ export default function App() {
                                   window.scrollTo({ top: 0, behavior: 'smooth' });
                                 }
                               }}
-                              className="px-3.5 py-2.5 bg-[#E11D2E] hover:bg-red-700 text-white font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                              className="px-3.5 py-2.5 bg-[#E11D2E] hover:bg-red-700 text-white font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                             >
                               <UserCheck className="w-3.5 h-3.5" />
                               <span>Perbarui Status (Petugas)</span>
@@ -2135,22 +2097,23 @@ export default function App() {
                     )}
 
                     {/* 4-Stage Progress Timeline */}
+                    {activeTracked && (
                     <div className="mt-8 pl-2 space-y-0">
                       {/* Step 1 */}
                       <div className="flex items-start gap-4">
                         <div className="flex flex-col items-center">
-                          <div className="w-7 h-7 rounded-full bg-[#E11D2E] text-white font-bold text-xs flex items-center justify-center shrink-0">
+                          <div className="w-7 h-7 rounded-full bg-[#E11D2E] text-white font-bold text-xs flex items-center justify-center shrink-0 tabular-nums">
                             1
                           </div>
                           <div className="w-0.5 h-14 bg-[#E11D2E]" />
                         </div>
                         <div className="pb-5">
                           <h5 className="text-xs sm:text-sm font-extrabold text-neutral-900">
-                            Laporan Diterima Sistem & Pos RT {activeTracked?.rtNumber || '012'}
+                            Laporan Diterima Sistem &amp; Pos RT {activeTracked.rtNumber}
                           </h5>
                           <p className="text-xs text-neutral-600 mt-1 leading-relaxed">
                             Laporan warga telah tercatat secara resmi di Kelurahan Fatululi dengan nomor
-                            tiket #{activeTracked?.ticketNumber}.
+                            tiket #{activeTracked.ticketNumber}.
                           </p>
                         </div>
                       </div>
@@ -2159,7 +2122,7 @@ export default function App() {
                       <div className="flex items-start gap-4">
                         <div className="flex flex-col items-center">
                           <div
-                            className={`w-7 h-7 rounded-full font-bold text-xs flex items-center justify-center shrink-0 ${
+                            className={`w-7 h-7 rounded-full font-bold text-xs flex items-center justify-center shrink-0 tabular-nums ${
                               activeStepIdx >= 2
                                 ? 'bg-[#E11D2E] text-white'
                                 : 'bg-neutral-200 text-neutral-600'
@@ -2175,11 +2138,11 @@ export default function App() {
                         </div>
                         <div className="pb-5">
                           <h5 className="text-xs sm:text-sm font-extrabold text-neutral-900">
-                            Verifikasi Administrasi & NIK Warga Fatululi
+                            Verifikasi Administrasi &amp; NIK Warga Fatululi
                           </h5>
                           <p className="text-xs text-neutral-600 mt-1 leading-relaxed">
                             Kasi Trantib memeriksa keabsahan laporan dan meneruskan koordinasi ke
-                            Ketua RT {activeTracked?.rtNumber || '012'}.
+                            Ketua RT {activeTracked.rtNumber}.
                           </p>
                         </div>
                       </div>
@@ -2188,7 +2151,7 @@ export default function App() {
                       <div className="flex items-start gap-4">
                         <div className="flex flex-col items-center">
                           <div
-                            className={`w-7 h-7 rounded-full font-extrabold text-xs flex items-center justify-center shrink-0 ${
+                            className={`w-7 h-7 rounded-full font-extrabold text-xs flex items-center justify-center shrink-0 tabular-nums ${
                               activeStepIdx === 3
                                 ? 'bg-[#262629] text-white ring-2 ring-[#E11D2E]'
                                 : activeStepIdx > 3
@@ -2206,13 +2169,11 @@ export default function App() {
                               activeStepIdx === 3 ? 'text-[#E11D2E]' : 'text-neutral-900'
                             }`}
                           >
-                            Koordinasi RT/RW & Mediasi Lapangan
+                            Koordinasi RT/RW &amp; Mediasi Lapangan
                           </h5>
                           <p className="text-xs text-neutral-600 mt-1 leading-relaxed">
-                            {activeTracked?.adminNotes ||
-                              `Petugas Kelurahan bersama Ketua RT ${
-                                activeTracked?.rtNumber || '012'
-                              } melakukan peninjauan langsung ke lokasi aduan.`}
+                            {activeTracked.adminNotes ||
+                              `Petugas Kelurahan bersama Ketua RT ${activeTracked.rtNumber} melakukan peninjauan langsung ke lokasi aduan.`}
                           </p>
                         </div>
                       </div>
@@ -2221,7 +2182,7 @@ export default function App() {
                       <div className="flex items-start gap-4">
                         <div className="flex flex-col items-center">
                           <div
-                            className={`w-7 h-7 rounded-full font-bold text-xs flex items-center justify-center shrink-0 ${
+                            className={`w-7 h-7 rounded-full font-bold text-xs flex items-center justify-center shrink-0 tabular-nums ${
                               activeStepIdx >= 4
                                 ? 'bg-[#E11D2E] text-white'
                                 : 'bg-neutral-200 text-neutral-500'
@@ -2236,36 +2197,38 @@ export default function App() {
                               activeStepIdx >= 4 ? 'text-neutral-950' : 'text-neutral-400'
                             }`}
                           >
-                            Penyelesaian & Penerbitan Surat Pengantar Instansi
+                            Penyelesaian &amp; Penerbitan Surat Pengantar Instansi
                           </h5>
                           <p className="text-xs text-neutral-500 mt-1 leading-relaxed">
                             {activeStepIdx >= 4
                               ? `Tindak lanjut selesai. Surat Resmi Nomor ${
-                                  activeTracked?.officialLetterNumber ||
-                                  '300.1.1/035/KEL-FTL/X/2026'
-                                } diterbitkan untuk ${activeTracked?.targetAgency}.`
+                                  activeTracked.officialLetterNumber ||
+                                  'Diterbitkan oleh Kelurahan Fatululi'
+                                } diterbitkan untuk ${activeTracked.targetAgency}.`
                               : 'Menunggu hasil mediasi akhir atau penerbitan surat pengantar dinas.'}
                           </p>
                         </div>
                       </div>
                     </div>
+                    )}
 
                     {/* Riwayat Catatan Penanganan Petugas */}
                     {activeTracked && activeTracked.logs && activeTracked.logs.length > 0 && (
                       <div className="mt-8 pt-6 border-t border-neutral-200">
-                        <h4 className="text-xs font-extrabold uppercase tracking-wider text-neutral-900 mb-3">
-                          Riwayat Penanganan Resmi Kelurahan ({activeTracked.logs.length} Tahapan Tercatat):
+                        <h4 className="text-xs font-extrabold tracking-wide text-neutral-900 mb-3">
+                          Riwayat Penanganan Resmi Kelurahan ({activeTracked.logs.length} Tahapan Tercatat)
                         </h4>
                         <div className="space-y-2">
                           {activeTracked.logs.map((log) => (
                             <div
                               key={log.id}
-                              className="p-3.5 bg-[#F7F7F7] border border-neutral-200 border-l-4 border-l-[#262629] flex flex-wrap items-start justify-between gap-2 text-xs"
+                              className="p-3.5 bg-[#F9F9F9] border border-neutral-200 flex flex-wrap items-start justify-between gap-2 text-xs"
                             >
                               <div>
                                 <span className="font-extrabold text-[#E11D2E] uppercase">
-                                  [{log.status.replace(/_/g, ' ')}]
-                                </span>{' '}
+                                  {log.status.replace(/_/g, ' ')}
+                                </span>
+                                <span className="mx-1.5 text-neutral-400">·</span>
                                 <span className="text-neutral-800 font-medium">{log.note}</span>
                               </div>
                               <div className="text-[11px] text-neutral-500 font-bold shrink-0">
@@ -2283,7 +2246,7 @@ export default function App() {
                 {citizenTab === 'aduan_subsidi' && (
                   <div className="bg-white border border-t-0 border-neutral-300 p-6 sm:p-10 shadow-sm">
                     <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="inline-flex items-center gap-2 bg-[#262629] text-white text-[11px] font-extrabold px-3.5 py-1.5 uppercase tracking-wider">
+                      <div className="inline-flex items-center gap-2 bg-[#262629] text-white text-[11px] font-extrabold px-3.5 py-1.5 tracking-wide">
                         <Droplets className="w-3.5 h-3.5 text-[#E11D2E]" />
                         <span>Kanal Pengawasan Subsidi Warga</span>
                       </div>
@@ -2298,14 +2261,14 @@ export default function App() {
                           );
                           showToast('Contoh format laporan subsidi telah dimuat ke formulir.');
                         }}
-                        className="px-3.5 py-2 bg-red-50 hover:bg-red-100 border border-[#E11D2E]/40 text-[#E11D2E] font-extrabold text-xs cursor-pointer"
+                        className="px-3.5 py-2 bg-red-50 hover:bg-red-100 border border-[#E11D2E]/40 text-[#E11D2E] font-extrabold text-xs cursor-pointer whitespace-nowrap"
                       >
                         Gunakan Contoh Laporan Subsidi
                       </button>
                     </div>
 
                     <h3 className="text-xl sm:text-2xl font-extrabold text-neutral-950 mt-4">
-                      Aduan Distribusi Minyak Tanah & Bantuan Sosial
+                      Aduan Distribusi Minyak Tanah &amp; Bantuan Sosial
                     </h3>
                     <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed mt-1.5">
                       Laporkan kelangkaan stok, harga jual melebihi HET, atau kendala pembagian
@@ -2314,10 +2277,10 @@ export default function App() {
 
                     {subsidiFeedback && (
                       <div
-                        className={`mt-5 p-4 border-l-4 text-xs font-medium flex flex-wrap items-center justify-between gap-3 ${
+                        className={`mt-5 p-4 border text-xs font-medium flex flex-wrap items-center justify-between gap-3 ${
                           subsidiFeedback.type === 'success'
-                            ? 'bg-neutral-100 border-emerald-600 text-neutral-900'
-                            : 'bg-red-50 border-[#E11D2E] text-red-950'
+                            ? 'bg-emerald-50/70 border-emerald-300 text-neutral-900'
+                            : 'bg-red-50 border-red-300 text-red-950'
                         }`}
                       >
                         <span className="font-bold">{subsidiFeedback.text}</span>
@@ -2326,9 +2289,9 @@ export default function App() {
                             <button
                               type="button"
                               onClick={() => executeTrackLookup(subsidiFeedback.ticket || '', false)}
-                              className="px-4 py-2 bg-[#E11D2E] text-white font-bold text-xs shrink-0 cursor-pointer"
+                              className="px-4 py-2 bg-[#E11D2E] hover:bg-red-700 text-white font-bold text-xs shrink-0 cursor-pointer"
                             >
-                              1. Cek Status Tiket
+                              Lihat Status Tiket
                             </button>
                             <button
                               type="button"
@@ -2340,9 +2303,9 @@ export default function App() {
                                 }
                                 window.scrollTo({ top: 0, behavior: 'smooth' });
                               }}
-                              className="px-4 py-2 bg-[#0B0B0C] text-white font-bold text-xs shrink-0 cursor-pointer"
+                              className="px-4 py-2 bg-[#0B0B0C] hover:bg-[#262629] text-white font-bold text-xs shrink-0 cursor-pointer"
                             >
-                              2. Proses di Panel Admin
+                              Tindak Lanjut (Panel Petugas)
                             </button>
                           </div>
                         )}
@@ -2714,7 +2677,7 @@ export default function App() {
                 </h3>
                 <p className="text-xs sm:text-sm text-neutral-700 leading-relaxed mt-3 max-w-xl">
                   Sampaikan laporan lingkungan, fasilitas umum, maupun kondisi darurat di wilayah
-                  RT/RW Anda. Kerahasiaan identitas pelapor terjamin!
+                  RT/RW Anda dengan jaminan kerahasiaan identitas pelapor.
                 </p>
                 <div className="mt-7">
                   <button
@@ -2741,20 +2704,20 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setActiveScreen('portal_warga')}
-                title="Kembali ke Home"
+                title="Kembali ke Beranda"
                 className="w-11 h-11 bg-[#0B0B0C] text-white hover:bg-[#E11D2E] flex items-center justify-center shrink-0 cursor-pointer transition-colors"
               >
                 <Home className="w-5 h-5" />
               </button>
               <div>
-                <span className="text-[11px] font-extrabold text-[#E11D2E] uppercase tracking-widest">
-                  Fitur 3 • Autentikasi Petugas & Lurah
+                <span className="text-[11px] font-bold text-[#E11D2E] tracking-wide">
+                  Portal Internal Kelurahan Fatululi
                 </span>
                 <h1 className="text-lg font-extrabold text-neutral-950">
-                  Login Portal Pegawai & Lurah Fatululi
+                  Masuk Portal Aparatur &amp; Lurah Fatululi
                 </h1>
                 <p className="text-xs text-neutral-500">
-                  Akses Verifikasi Aduan, Perbarui Status, Mediasi & Ekspor PDF Resmi
+                  Verifikasi aduan warga, pembaruan status tindak lanjut, dan penerbitan surat pengantar resmi
                 </p>
               </div>
             </div>
@@ -2773,7 +2736,7 @@ export default function App() {
                     : 'bg-white text-neutral-700 hover:text-neutral-950'
                 }`}
               >
-                Masuk Akun (Login)
+                Masuk Akun
               </button>
               <button
                 type="button"
@@ -2792,7 +2755,7 @@ export default function App() {
             </div>
 
             {loginError && (
-              <div className="mb-5 p-3.5 bg-red-50 border-l-4 border-[#E11D2E] text-xs font-medium text-red-900">
+              <div className="mb-5 p-3.5 bg-red-50 border border-red-300 text-xs font-medium text-red-900">
                 {loginError}
               </div>
             )}
@@ -2800,10 +2763,10 @@ export default function App() {
             {authTab === 'login' ? (
               <>
                 {/* Daftar Akun Aparatur & Ketua RT Terdaftar */}
-                <div className="mb-5 p-4 bg-[#F7F7F7] border border-neutral-300 border-l-4 border-l-[#0B0B0C]">
+                <div className="mb-5 p-4 bg-[#F9F9F9] border border-neutral-200">
                   <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
                     <span className="text-xs font-extrabold text-neutral-950">
-                      Daftar Akun Aparatur Kelurahan & Ketua RT Terdaftar:
+                      Daftar Akun Aparatur Kelurahan &amp; Ketua RT Terdaftar
                     </span>
                     <span className="text-[11px] text-neutral-500">
                       Pilih jabatan untuk masuk ke dashboard
@@ -3049,9 +3012,9 @@ export default function App() {
               </form>
             )}
 
-            <div className="my-5 flex items-center gap-3 text-[11px] text-neutral-400">
+            <div className="my-5 flex items-center gap-3 text-[11px] text-neutral-500">
               <div className="h-px flex-1 bg-neutral-200" />
-              <span>ATAU SSO GOOGLE</span>
+              <span>Atau masuk melalui</span>
               <div className="h-px flex-1 bg-neutral-200" />
             </div>
 
@@ -3241,10 +3204,10 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-                className="inline-flex items-center gap-2.5 text-white font-extrabold text-xs hover:text-[#E11D2E] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2.5 text-white font-bold text-xs hover:text-[#E11D2E] transition-colors cursor-pointer"
               >
-                <span>Back to Top</span>
-                <span className="w-7 h-7 rounded-full border border-white/80 flex items-center justify-center">
+                <span>Kembali ke Atas</span>
+                <span className="w-7 h-7 rounded-full border border-white/70 flex items-center justify-center">
                   <ChevronUp className="w-4 h-4" />
                 </span>
               </button>
@@ -3281,10 +3244,10 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Collapsible Click-to-Open Sidebar Menu (Each pill hugs its option text width w-fit) */}
-              <nav className="mt-7 flex flex-col items-start gap-2.5">
-                {/* Group 1: Pengaduan Dropdown Pill */}
-                <div className="flex flex-col items-start">
+              {/* Collapsible Click-to-Open Sidebar Menu */}
+              <nav className="mt-7 flex flex-col gap-3">
+                {/* Group 1: Pengaduan */}
+                <div className="flex flex-col">
                   <button
                     type="button"
                     onClick={() =>
@@ -3293,9 +3256,9 @@ export default function App() {
                         pengaduan: !prev.pengaduan,
                       }))
                     }
-                    className="w-fit px-4 py-2 rounded-full bg-[#262629] hover:bg-neutral-700 text-white text-sm font-semibold inline-flex items-center gap-3 transition-all cursor-pointer"
+                    className="w-full px-3.5 py-2.5 rounded-sm bg-[#262629] hover:bg-neutral-700 text-white text-xs font-bold inline-flex items-center justify-between transition-colors cursor-pointer"
                   >
-                    <span>Pengaduan</span>
+                    <span>Pengaduan Warga</span>
                     <ChevronDown
                       className={`w-4 h-4 text-white transition-transform duration-200 ${
                         openSidebarGroups.pengaduan ? 'rotate-180' : ''
@@ -3304,7 +3267,7 @@ export default function App() {
                   </button>
 
                   {openSidebarGroups.pengaduan && (
-                    <div className="mt-2 pl-2 flex flex-col items-start gap-1.5">
+                    <div className="mt-1.5 pl-2 flex flex-col gap-1 border-l border-neutral-800 ml-2">
                       {[
                         {
                           id: 'dashboard',
@@ -3363,10 +3326,10 @@ export default function App() {
                                 }
                               }, 60);
                             }}
-                            className={`w-fit px-3.5 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                            className={`w-full text-left px-3 py-2 rounded-sm text-xs font-semibold transition-colors cursor-pointer ${
                               isActive
-                                ? 'bg-[#E11D2E] text-white shadow-xs'
-                                : 'bg-[#1A1A1D] text-neutral-300 hover:bg-[#262629] hover:text-white'
+                                ? 'bg-[#E11D2E] text-white'
+                                : 'text-neutral-300 hover:bg-[#1A1A1D] hover:text-white'
                             }`}
                           >
                             {menu.label}
@@ -3377,8 +3340,8 @@ export default function App() {
                   )}
                 </div>
 
-                {/* Group 2: Dokumen & Layanan Dropdown Pill */}
-                <div className="flex flex-col items-start">
+                {/* Group 2: Dokumen & Layanan */}
+                <div className="flex flex-col">
                   <button
                     type="button"
                     onClick={() =>
@@ -3387,9 +3350,9 @@ export default function App() {
                         layanan: !prev.layanan,
                       }))
                     }
-                    className="w-fit px-4 py-2 rounded-full bg-[#262629] hover:bg-neutral-700 text-white text-sm font-semibold inline-flex items-center gap-3 transition-all cursor-pointer"
+                    className="w-full px-3.5 py-2.5 rounded-sm bg-[#262629] hover:bg-neutral-700 text-white text-xs font-bold inline-flex items-center justify-between transition-colors cursor-pointer"
                   >
-                    <span>Dokumen & Layanan</span>
+                    <span>Dokumen &amp; Layanan</span>
                     <ChevronDown
                       className={`w-4 h-4 text-white transition-transform duration-200 ${
                         openSidebarGroups.layanan ? 'rotate-180' : ''
@@ -3398,11 +3361,11 @@ export default function App() {
                   </button>
 
                   {openSidebarGroups.layanan && (
-                    <div className="mt-2 pl-2 flex flex-col items-start gap-1.5">
+                    <div className="mt-1.5 pl-2 flex flex-col gap-1 border-l border-neutral-800 ml-2">
                       {[
                         {
                           id: 'tindak_lanjut',
-                          label: 'Modul Tindak Lanjut & Disposisi',
+                          label: 'Tindak Lanjut & Disposisi',
                         },
                         {
                           id: 'surat',
@@ -3452,10 +3415,10 @@ export default function App() {
                                 }
                               }, 60);
                             }}
-                            className={`w-fit px-3.5 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                            className={`w-full text-left px-3 py-2 rounded-sm text-xs font-semibold transition-colors cursor-pointer ${
                               isActive
-                                ? 'bg-[#E11D2E] text-white shadow-xs'
-                                : 'bg-[#1A1A1D] text-neutral-300 hover:bg-[#262629] hover:text-white'
+                                ? 'bg-[#E11D2E] text-white'
+                                : 'text-neutral-300 hover:bg-[#1A1A1D] hover:text-white'
                             }`}
                           >
                             {menu.label}
@@ -3466,7 +3429,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setActiveScreen('portal_warga')}
-                        className="w-fit px-3.5 py-2 rounded-full text-xs font-semibold bg-[#1A1A1D] text-neutral-300 hover:bg-[#262629] hover:text-white transition-all cursor-pointer"
+                        className="w-full text-left px-3 py-2 rounded-sm text-xs font-semibold text-neutral-300 hover:bg-[#1A1A1D] hover:text-white transition-colors cursor-pointer"
                       >
                         Halaman Publik Warga
                       </button>
@@ -3474,9 +3437,9 @@ export default function App() {
                       <button
                         type="button"
                         onClick={handleOfficerLogout}
-                        className="w-fit px-4 py-2 rounded-full text-xs font-semibold bg-red-950/90 text-red-200 hover:bg-red-900 border border-red-800/70 inline-flex items-center gap-2 transition-all cursor-pointer"
+                        className="w-full text-left px-3 py-2 rounded-sm text-xs font-semibold bg-red-950/90 text-red-200 hover:bg-red-900 border border-red-800/70 inline-flex items-center justify-between transition-colors cursor-pointer mt-1"
                       >
-                        <span>Logout</span>
+                        <span>Keluar</span>
                         <LogOut className="w-3.5 h-3.5" />
                       </button>
                     </div>
@@ -3486,7 +3449,7 @@ export default function App() {
             </div>
 
             {/* Bottom Officer Status Box inside Sidebar with Direct Logout Option */}
-            <div className="mt-8 bg-[#1A1A1D] rounded-xl p-4 border border-neutral-800">
+            <div className="mt-8 bg-[#1A1A1D] rounded-sm p-4 border border-neutral-800">
               <div className="text-xs font-extrabold text-white">{officerSession.jabatan}</div>
               <div className="text-[11px] text-[#E11D2E] font-bold mt-0.5">
                 {officerSession.name}
@@ -3494,25 +3457,25 @@ export default function App() {
               <div className="text-[11px] font-semibold text-emerald-400 mt-1">
                 Sistem Layanan Aktif
               </div>
-              <div className="text-[11px] text-neutral-400 mt-0.5">Akses Multi-User Aktif</div>
+              <div className="text-[11px] text-neutral-400 mt-0.5">Akses Multi-Peran</div>
 
               {/* Quick Switcher for Public View & Direct Logout */}
-              <div className="mt-3 pt-3 border-t border-neutral-800 flex flex-wrap items-center gap-2">
+              <div className="mt-3 pt-3 border-t border-neutral-800 grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => setActiveScreen('portal_warga')}
-                  className="w-fit py-1.5 px-3 rounded-full bg-[#262629] hover:bg-neutral-700 text-[11px] font-bold text-neutral-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="py-2 px-2.5 rounded-sm bg-[#262629] hover:bg-neutral-700 text-[11px] font-bold text-neutral-200 inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <Home className="w-3.5 h-3.5" />
-                  <span>Home Warga</span>
+                  <span>Beranda</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleOfficerLogout}
-                  className="w-fit py-1.5 px-3.5 rounded-full bg-[#E11D2E] hover:bg-red-700 text-[11px] font-bold text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="py-2 px-2.5 rounded-sm bg-[#E11D2E] hover:bg-red-700 text-[11px] font-bold text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <LogOut className="w-3.5 h-3.5" />
-                  <span>Logout</span>
+                  <span>Keluar</span>
                 </button>
               </div>
             </div>
@@ -3710,7 +3673,7 @@ export default function App() {
 
             {/* Urgent / New Complaint Notification Banner for Staff */}
             {!hideUrgentBanner && actionableNotifications.length > 0 && (
-              <div className="mx-8 mt-5 bg-white border-l-4 border-[#E11D2E] border border-neutral-200 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
+              <div className="mx-8 mt-5 bg-white border border-red-200 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 bg-[#E11D2E] text-white flex items-center justify-center shrink-0">
                     <Bell className="w-4 h-4" />
@@ -3819,6 +3782,7 @@ export default function App() {
                   </span>
                   <select
                     value={selectedLetterTicketId}
+                    disabled={complaints.length === 0}
                     onChange={(e) => {
                       const nextId = Number(e.target.value);
                       setSelectedLetterTicketId(nextId);
@@ -3827,16 +3791,21 @@ export default function App() {
                         setSelectedLetterAgency(found.targetAgency || AGENCY_LIST[0]);
                       }
                     }}
-                    className="bg-[#F7F7F7] border border-neutral-300 px-3.5 py-2 text-xs font-extrabold text-neutral-900 focus:outline-none focus:border-[#E11D2E]"
+                    className="bg-[#F7F7F7] border border-neutral-300 px-3.5 py-2 text-xs font-extrabold text-neutral-900 focus:outline-none focus:border-[#E11D2E] disabled:opacity-60"
                   >
-                    {complaints.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        #{c.ticketNumber} — {c.title} (RT {c.rtNumber})
-                      </option>
-                    ))}
+                    {complaints.length === 0 ? (
+                      <option value={0}>Belum ada pengaduan masuk</option>
+                    ) : (
+                      complaints.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          #{c.ticketNumber} — {c.title} (RT {c.rtNumber})
+                        </option>
+                      ))
+                    )}
                   </select>
                   <button
                     type="button"
+                    disabled={complaints.length === 0}
                     onClick={() => {
                       const target =
                         complaints.find((c) => c.id === selectedLetterTicketId) || complaints[0];
@@ -3844,17 +3813,17 @@ export default function App() {
                         handleAdminRowAction(target);
                       }
                     }}
-                    className="px-4 py-2 bg-[#E11D2E] hover:bg-red-700 text-white font-extrabold text-xs cursor-pointer transition-colors"
+                    className="px-4 py-2 bg-[#E11D2E] hover:bg-red-700 disabled:bg-neutral-300 disabled:text-neutral-500 text-white font-extrabold text-xs cursor-pointer disabled:cursor-not-allowed transition-colors"
                   >
                     Buka Form Tindak Lanjut
                   </button>
                   <button
                     type="button"
-                    onClick={handleResetDummyData}
-                    disabled={seedingDummy}
+                    onClick={handleRefreshComplaints}
+                    disabled={loading}
                     className="px-3.5 py-2 bg-[#0B0B0C] hover:bg-[#262629] text-white font-bold text-xs cursor-pointer transition-colors"
                   >
-                    {seedingDummy ? 'Memperbarui...' : 'Segarkan Data'}
+                    {loading ? 'Memperbarui...' : 'Segarkan Data'}
                   </button>
                 </div>
               </div>
@@ -3862,7 +3831,13 @@ export default function App() {
               {(() => {
                 const activeAdminItem =
                   complaints.find((c) => c.id === selectedLetterTicketId) || complaints[0];
-                if (!activeAdminItem) return null;
+                if (!activeAdminItem) {
+                  return (
+                    <div className="mt-5 bg-[#F9F9F9] border border-neutral-200 p-6 text-center text-xs text-neutral-600">
+                      Belum ada laporan pengaduan yang masuk saat ini. Pengaduan yang dikirim oleh warga akan muncul di sini untuk ditindaklanjuti.
+                    </div>
+                  );
+                }
 
                 const statusLabelMap: Record<string, string> = {
                   menunggu_verifikasi: '1. Menunggu Verifikasi Kelurahan',
@@ -3930,7 +3905,7 @@ export default function App() {
                         </div>
                       </div>
 
-                      <div className="p-3 bg-white border-l-4 border-[#262629] text-xs">
+                      <div className="p-3.5 bg-white border border-neutral-200 text-xs">
                         <span className="font-extrabold text-neutral-900 block">
                           Catatan Tindak Lanjut / Mediasi Terakhir:
                         </span>
@@ -4331,7 +4306,14 @@ export default function App() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-neutral-200 text-xs">
-                    {filteredAdminRows.map((row) => {
+                    {filteredAdminRows.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="py-10 px-4 text-center text-neutral-500">
+                          Belum ada data pengaduan masyarakat yang masuk saat ini.
+                        </td>
+                      </tr>
+                    ) : (
+                    filteredAdminRows.map((row) => {
                       const displayTicket = row.ticketNumber.replace('FTL-2026-', 'FTL-');
                       const statusBadgeMap: Record<
                         string,
@@ -4351,7 +4333,7 @@ export default function App() {
                         },
                         diteruskan_instansi: {
                           label: '4. Diteruskan ke Instansi',
-                          className: 'bg-[#262629] text-white border-l-4 border-[#E11D2E]',
+                          className: 'bg-[#262629] text-white border border-[#E11D2E]',
                         },
                         selesai: {
                           label: '5. Selesai Ditindaklanjuti',
@@ -4473,7 +4455,8 @@ export default function App() {
                           </td>
                         </tr>
                       );
-                    })}
+                    })
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -4502,15 +4485,20 @@ export default function App() {
                       </label>
                       <select
                         value={selectedLetterTicketId}
+                        disabled={complaints.length === 0}
                         onChange={(e) => setSelectedLetterTicketId(Number(e.target.value))}
-                        className="w-full bg-[#F7F7F7] border border-neutral-300 px-4 py-3 text-xs font-medium text-neutral-900 focus:outline-none focus:border-[#E11D2E]"
+                        className="w-full bg-[#F7F7F7] border border-neutral-300 px-4 py-3 text-xs font-medium text-neutral-900 focus:outline-none focus:border-[#E11D2E] disabled:opacity-60"
                       >
-                        {complaints.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            #{c.ticketNumber.replace('FTL-2026-', 'FTL-')} - {c.title} (RT{' '}
-                            {c.rtNumber} / RW {c.rwNumber})
-                          </option>
-                        ))}
+                        {complaints.length === 0 ? (
+                          <option value={0}>Belum ada tiket pengaduan</option>
+                        ) : (
+                          complaints.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              #{c.ticketNumber.replace('FTL-2026-', 'FTL-')} - {c.title} (RT{' '}
+                              {c.rtNumber} / RW {c.rwNumber})
+                            </option>
+                          ))
+                        )}
                       </select>
                     </div>
 
@@ -4601,7 +4589,7 @@ export default function App() {
                     </div>
                   </div>
 
-                  <div className="mt-4 bg-[#F7F7F7] border-l-4 border-[#0B0B0C] p-3.5 text-xs text-neutral-800">
+                  <div className="mt-4 bg-[#F7F7F7] border border-neutral-200 p-3.5 text-xs text-neutral-800">
                     <div className="font-extrabold">Sinkronisasi Buku Arsip Fisik Kelurahan:</div>
                     <div className="mt-0.5 text-[11px] text-neutral-600">
                       Data historis perpindahan warga lama tetap terpisah di buku manual kantor.
