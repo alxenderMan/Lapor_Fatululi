@@ -12,8 +12,18 @@ export interface ComplaintLogItem {
 
 export interface ComplaintItem extends ComplaintRecordForPDF {
   photoDataUrl: string;
+  hasPhoto?: boolean;
   updatedAt?: string;
+  deletedAt?: string | null;
+  deletedBy?: string;
+  deleteReason?: string;
   logs: ComplaintLogItem[];
+}
+
+export interface ComplaintStats {
+  total: number;
+  inProgress: number;
+  resolved: number;
 }
 
 export interface CreateComplaintPayload {
@@ -31,6 +41,7 @@ export interface CreateComplaintPayload {
   description: string;
   photoDataUrl?: string;
   qrSourcePost?: string;
+  turnstileToken?: string;
 }
 
 export interface CreateSubsidyComplaintPayload {
@@ -41,6 +52,7 @@ export interface CreateSubsidyComplaintPayload {
   addressDetail: string;
   kendalaDistribusi: string;
   description: string;
+  turnstileToken?: string;
 }
 
 export interface UpdateComplaintStatusPayload {
@@ -48,7 +60,4 @@ export interface UpdateComplaintStatusPayload {
   targetAgency: string;
   officialLetterNumber?: string;
   adminNotes: string;
-  actorUid?: string;
-  actorName: string;
-  actorRole: string;
 }

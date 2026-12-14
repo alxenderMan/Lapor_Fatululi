@@ -4,13 +4,16 @@ import { boolean, integer, pgTable, serial, text, timestamp } from 'drizzle-orm/
 export const users = pgTable('users', {
   id: serial('id').primaryKey(),
   uid: text('uid').notNull().unique(),
+  username: text('username').unique(),
   email: text('email').notNull(),
   fullName: text('full_name').notNull(),
-  role: text('role').notNull().default('kasi_trantib'), // 'lurah' | 'kasi_trantib' | 'staf_kelurahan' | 'ketua_rw' | 'ketua_rt'
+  role: text('role').notNull().default('kasi_trantib'), // 'lurah' | 'kasi_trantib' | 'staf_admin' | 'ketua_rt'
   jabatan: text('jabatan').notNull().default('Kasi Ketentraman & Ketertiban Umum'),
+  nipOrCode: text('nip_or_code').default(''),
   rtNumber: text('rt_number').default(''),
   rwNumber: text('rw_number').default(''),
   phone: text('phone').default(''),
+  passwordHash: text('password_hash').default(''),
   createdAt: timestamp('created_at').defaultNow(),
 });
 
@@ -37,6 +40,9 @@ export const complaints = pgTable('complaints', {
   adminNotes: text('admin_notes').default(''),
   verifiedByUid: text('verified_by_uid').default(''),
   verifiedByName: text('verified_by_name').default(''),
+  deletedAt: timestamp('deleted_at'),
+  deletedBy: text('deleted_by').default(''),
+  deleteReason: text('delete_reason').default(''),
   createdAt: timestamp('created_at').defaultNow(),
   updatedAt: timestamp('updated_at').defaultNow(),
 });
@@ -51,6 +57,12 @@ export const complaintLogs = pgTable('complaint_logs', {
   actorName: text('actor_name').notNull(),
   actorRole: text('actor_role').notNull(),
   createdAt: timestamp('created_at').defaultNow(),
+});
+
+export const rateLimits = pgTable('rate_limits', {
+  id: serial('id').primaryKey(),
+  limitKey: text('limit_key').notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
 export const complaintsRelations = relations(complaints, ({ many }) => ({

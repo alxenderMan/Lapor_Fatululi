@@ -1,33 +1,64 @@
 import {
   ComplaintItem,
+  ComplaintStats,
   CreateComplaintPayload,
   CreateSubsidyComplaintPayload,
   UpdateComplaintStatusPayload,
 } from '../types/complaint.ts';
 
-/**
- * Fetches complaints from the PostgreSQL-backed API endpoint.
- * Supports optional ticket number or 16-digit NIK filtering.
- */
-export async function fetchComplaints(query?: string): Promise<ComplaintItem[]> {
-  const url = query
-    ? `/api/complaints/track?q=${encodeURIComponent(query.trim())}`
-    : '/api/complaints/track';
+export function normalizeTicketQuery(raw: string): string {
+  return String(raw || '')
+    .trim()
+    .replace(/[\s#]+/g, '')
+    .toUpperCase();
+}
 
+export async function fetchComplaintStats(): Promise<ComplaintStats> {
+  const response = await fetch('/api/complaints/stats');
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.error || 'Database tidak tersedia, coba lagi.');
+  }
+  return {
+    total: Number(data.total || 0),
+    inProgress: Number(data.inProgress || 0),
+    resolved: Number(data.resolved || 0),
+  };
+}
+
+export async function fetchComplaints(query?: string): Promise<ComplaintItem[]> {
+  const normalized = query ? normalizeTicketQuery(query) : '';
+  if (!normalized) {
+    return [];
+  }
+  const url = `/api/complaints/track?q=${encodeURIComponent(normalized)}`;
   const response = await fetch(url);
-  const data = await response.json();
+  const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    throw new Error(data.error || 'Gagal memuat data pengaduan masyarakat.');
+    throw new Error(data.error || 'Gagal memuat data pelacakan pengaduan.');
   }
 
   return Array.isArray(data.items) ? (data.items as ComplaintItem[]) : [];
 }
 
-/**
- * Saves a general citizen complaint
- * and returns the newly created ComplaintItem.
- */
+export async function fetchAdminComplaints(
+  officerJwt: string,
+  archived = false
+): Promise<ComplaintItem[]> {
+  const url = archived ? '/api/admin/complaints?archived=true' : '/api/admin/complaints';
+  const response = await fetch(url, {
+    headers: {
+      Authorization: `Bearer ${officerJwt}`,
+    },
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.error || 'Gagal memuat daftar pengaduan petugas.');
+  }
+  return Array.isArray(data.items) ? (data.items as ComplaintItem[]) : [];
+}
+
 export async function saveComplaint(payload: CreateComplaintPayload): Promise<ComplaintItem> {
   const response = await fetch('/api/complaints', {
     method: 'POST',
@@ -35,19 +66,13 @@ export async function saveComplaint(payload: CreateComplaintPayload): Promise<Co
     body: JSON.stringify(payload),
   });
 
-  const data = await response.json();
-
+  const data = await response.json().catch(() => ({}));
   if (!response.ok || !data.complaint) {
     throw new Error(data.error || 'Gagal menyimpan pengaduan warga.');
   }
-
   return data.complaint as ComplaintItem;
 }
 
-/**
- * Saves a subsidy (kerosene / social aid) complaint
- * and returns the newly created ComplaintItem.
- */
 export async function saveSubsidyComplaint(
   input: CreateSubsidyComplaintPayload
 ): Promise<ComplaintItem> {
@@ -65,35 +90,65 @@ export async function saveSubsidyComplaint(
     title: `${input.kendalaDistribusi} — ${input.pangkalanLabel}`,
     description: input.description.trim(),
     qrSourcePost: `Pos RT ${input.rtNumber} / RW ${input.rwNumber}`,
+    turnstileToken: input.turnstileToken,
   });
 }
 
-/**
- * Updates the status, referral agency, and mediation notes of an existing complaint
- * (requires authenticated Officer / Lurah role).
- */
 export async function updateComplaintStatus(
   complaintId: number,
   payload: UpdateComplaintStatusPayload,
-  officerRole: string,
-  officerToken?: string
+  officerJwt: string
 ): Promise<ComplaintItem> {
   const response = await fetch(`/api/complaints/${complaintId}/status`, {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',
-      'x-officer-role': officerRole,
-      ...(officerToken ? { 'x-officer-token': officerToken } : {}),
+      Authorization: `Bearer ${officerJwt}`,
     },
     body: JSON.stringify(payload),
   });
 
-  const data = await response.json();
-
+  const data = await response.json().catch(() => ({}));
   if (!response.ok || !data.complaint) {
     throw new Error(data.error || 'Gagal memperbarui status pengaduan.');
   }
+  return data.complaint as ComplaintItem;
+}
 
+export async function archiveComplaint(
+  complaintId: number,
+  reason: string,
+  officerJwt: string
+): Promise<ComplaintItem> {
+  const response = await fetch(`/api/admin/complaints/${complaintId}`, {
+    method: 'DELETE',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${officerJwt}`,
+    },
+    body: JSON.stringify({ reason }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.complaint) {
+    throw new Error(data.error || 'Gagal mengarsipkan laporan pengaduan.');
+  }
+  return data.complaint as ComplaintItem;
+}
+
+export async function restoreComplaint(
+  complaintId: number,
+  officerJwt: string
+): Promise<ComplaintItem> {
+  const response = await fetch(`/api/admin/complaints/${complaintId}/restore`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${officerJwt}`,
+    },
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.complaint) {
+    throw new Error(data.error || 'Gagal memulihkan laporan pengaduan.');
+  }
   return data.complaint as ComplaintItem;
 }
 
@@ -111,7 +166,7 @@ export interface OfficerAccountPayload {
 export interface OfficerAccountResponse {
   id: string;
   username: string;
-  securityToken: string;
+  token: string;
   name: string;
   jabatan: string;
   role: 'lurah' | 'kasi_trantib' | 'staf_admin' | 'ketua_rt';
@@ -128,11 +183,10 @@ export async function registerOfficerAccount(
     body: JSON.stringify(payload),
   });
 
-  const data = await response.json();
+  const data = await response.json().catch(() => ({}));
   if (!response.ok || !data.account) {
     throw new Error(data.error || 'Gagal membuat akun petugas baru.');
   }
-
   return data.account as OfficerAccountResponse;
 }
 
@@ -146,26 +200,23 @@ export async function loginOfficerAccount(
     body: JSON.stringify({ usernameOrNip, password }),
   });
 
-  const data = await response.json();
+  const data = await response.json().catch(() => ({}));
   if (!response.ok || !data.account) {
     throw new Error(data.error || 'Username/NIP atau Kata Sandi tidak sesuai.');
   }
-
   return data.account as OfficerAccountResponse;
 }
 
-export async function seedDummyData(): Promise<ComplaintItem[]> {
-  const response = await fetch('/api/testing/seed-dummy', {
+export async function exchangeFirebaseLogin(idToken: string): Promise<OfficerAccountResponse> {
+  const response = await fetch('/api/auth/firebase-login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ idToken }),
   });
 
-  const data = await response.json();
-  if (!response.ok) {
-    throw new Error(data.error || 'Gagal menyegarkan data pengaduan.');
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.account) {
+    throw new Error(data.error || 'Gagal memverifikasi akun Google.');
   }
-
-  return Array.isArray(data.items) ? (data.items as ComplaintItem[]) : [];
+  return data.account as OfficerAccountResponse;
 }
-
-

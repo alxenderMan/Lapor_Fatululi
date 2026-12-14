@@ -16,7 +16,14 @@ export const EvidenceVisual: React.FC<EvidenceVisualProps> = ({
   subCategory,
   className = 'h-44 w-full',
 }) => {
-  if (photoDataUrl && photoDataUrl.startsWith('data:image/')) {
+  const isImageUrl =
+    Boolean(photoDataUrl) &&
+    (photoDataUrl!.startsWith('data:image/') ||
+      photoDataUrl!.startsWith('/api/') ||
+      photoDataUrl!.startsWith('https://') ||
+      photoDataUrl!.startsWith('http://'));
+
+  if (isImageUrl) {
     return (
       <div className={`relative overflow-hidden rounded-lg bg-slate-900 border border-slate-200 ${className}`}>
         <img
