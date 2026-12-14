@@ -4322,7 +4322,7 @@ export default function App() {
                     </h3>
                   </div>
                   <span className="text-xs text-neutral-600">
-                    Klik <strong>Gunakan Peran Ini</strong> untuk beralih sesi petugas secara langsung.
+                    Untuk berganti akun petugas, silakan keluar dan masuk kembali menggunakan akun masing-masing.
                   </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-4">
@@ -4350,21 +4350,15 @@ export default function App() {
                             <div>Wilayah: {acc.rtScope ? `Khusus RT ${acc.rtScope}` : 'Seluruh RT 001–015'}</div>
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setOfficerSession(acc);
-                            setAdminRtFilter(acc.rtScope || 'semua');
-                            showToast(`Beralih peran aktif ke ${acc.jabatan} (${acc.name})`);
-                          }}
-                          className={`mt-3 w-full py-2 text-xs font-extrabold cursor-pointer transition-colors ${
+                        <div
+                          className={`mt-3 w-full py-2 text-xs font-extrabold text-center ${
                             isCurrent
                               ? 'bg-emerald-700 text-white'
-                              : 'bg-[#E11D2E] hover:bg-red-700 text-white'
+                              : 'bg-neutral-200 text-neutral-700'
                           }`}
                         >
-                          {isCurrent ? 'Peran Sedang Aktif' : 'Gunakan Peran Ini'}
-                        </button>
+                          {isCurrent ? 'Sedang Aktif' : 'Terdaftar'}
+                        </div>
                       </div>
                     );
                   })}
@@ -4379,29 +4373,11 @@ export default function App() {
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-extrabold text-neutral-950">
-                  Daftar Pengaduan Warga (Pemantauan Real-Time Kelurahan & Pos RT)
+                  Daftar Pengaduan Warga (Pemantauan Real-Time Kelurahan &amp; Pos RT)
                 </h2>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] text-neutral-500 mr-1">Beralih Akses Jabatan:</span>
-                  {PRESET_OFFICER_ACCOUNTS.map((acc) => (
-                    <button
-                      key={acc.id}
-                      type="button"
-                      onClick={() => {
-                        setOfficerSession(acc);
-                        setAdminRtFilter(acc.rtScope || 'semua');
-                        showToast(`Beralih peran ke ${acc.jabatan} (${acc.name})`);
-                      }}
-                      className={`px-2.5 py-1 text-[11px] font-bold cursor-pointer ${
-                        officerSession.id === acc.id
-                          ? 'bg-[#E11D2E] text-white'
-                          : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
-                      }`}
-                    >
-                      {acc.jabatan}
-                    </button>
-                  ))}
-                </div>
+                <span className="text-[11px] font-semibold text-neutral-600">
+                  Sesi Aktif: <strong className="text-neutral-950">{officerSession.jabatan}</strong>
+                </span>
               </div>
 
               {/* Search & Filter Row */}
