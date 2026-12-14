@@ -40,6 +40,7 @@ import {
   MapPin,
 } from 'lucide-react';
 import { auth, googleAuthProvider } from './lib/firebase.ts';
+import { EvidenceVisual } from './components/EvidenceVisual.tsx';
 import {
   generateOfficialReferralLetterPDF,
   generatePeriodicArchiveReportPDF,
@@ -339,6 +340,7 @@ export default function App() {
   const [formTitle, setFormTitle] = useState<string>('');
   const [formDesc, setFormDesc] = useState<string>('');
   const [formPhoto, setFormPhoto] = useState<string>('');
+  const [qrSourcePost, setQrSourcePost] = useState<string>('PORTAL-UTAMA');
   const [submittingGeneral, setSubmittingGeneral] = useState<boolean>(false);
   const [generalFeedback, setGeneralFeedback] = useState<{
     type: 'success' | 'error';
@@ -382,6 +384,8 @@ export default function App() {
   const adminTindakLanjutRef = useRef<HTMLDivElement | null>(null);
   const adminSuratSectionRef = useRef<HTMLDivElement | null>(null);
   const adminArsipSectionRef = useRef<HTMLDivElement | null>(null);
+  const adminQrPosterRef = useRef<HTMLDivElement | null>(null);
+  const adminAkunSectionRef = useRef<HTMLDivElement | null>(null);
 
   const scrollToWorkspace = (targetTab?: CitizenTab) => {
     setActiveScreen('portal_warga');
@@ -406,10 +410,12 @@ export default function App() {
         if (!prev) return defaultTracked;
         return items.find((c: ComplaintItem) => c.id === prev.id) || defaultTracked;
       });
-      const ftl035 =
-        items.find((c: ComplaintItem) => c.ticketNumber === 'FTL-035') || items[0];
-      if (ftl035) {
-        setSelectedLetterTicketId((prev) => prev || ftl035.id);
+      if (items.length > 0) {
+        setSelectedLetterTicketId((prev) =>
+          prev && items.some((c: ComplaintItem) => c.id === prev) ? prev : items[0].id
+        );
+      } else {
+        setSelectedLetterTicketId(0);
       }
     } catch (err) {
       console.error('Error loading complaints from PostgreSQL service:', err);
@@ -421,6 +427,32 @@ export default function App() {
   useEffect(() => {
     loadComplaints();
   }, [loadComplaints]);
+
+  // Read QR Code ?pos=POS-RTXXX parameter when opened from a neighborhood QR poster
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const posParam = (params.get('pos') || '').trim().toUpperCase();
+    const match = posParam.match(/RT[-_ ]?(\d{1,3})/);
+    if (match) {
+      const rt = match[1].padStart(3, '0');
+      const rtToRw: Record<string, string> = {
+        '003': '001',
+        '008': '003',
+        '012': '004',
+        '014': '005',
+        '015': '005',
+      };
+      setSelectedQrPosRt(rt);
+      setFormRt(rt);
+      if (rtToRw[rt]) setFormRw(rtToRw[rt]);
+      setQrSourcePost(`Barcode Pos RT ${rt}`);
+      setActiveScreen('portal_warga');
+      setCitizenTab('buat_laporan');
+      setTimeout(() => {
+        workspaceSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 150);
+    }
+  }, []);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (user) => {
@@ -647,7 +679,10 @@ export default function App() {
         setMatchedTrackItems([]);
         setTrackSearchMessage({
           type: 'error',
-          text: `Nomor Tiket atau NIK "${raw}" belum ditemukan. Pastikan penulisan sudah benar atau pilih salah satu tiket terdaftar di bawah.`,
+          text:
+            allFreshItems.length === 0
+              ? `Nomor Tiket atau NIK "${raw}" belum ditemukan karena belum ada pengaduan yang terdaftar saat ini.`
+              : `Nomor Tiket atau NIK "${raw}" belum ditemukan. Pastikan penulisan sudah benar atau pilih salah satu tiket terdaftar di bawah.`,
         });
         showToast(`Tiket / NIK "${raw}" tidak ditemukan.`);
       }
@@ -797,7 +832,10 @@ export default function App() {
         title: formTitle,
         description: formDesc,
         photoDataUrl: formPhoto,
-        qrSourcePost: `Barcode Pos RT ${formRt.padStart(3, '0')}`,
+        qrSourcePost:
+          qrSourcePost !== 'PORTAL-UTAMA'
+            ? qrSourcePost
+            : `Portal Warga · RT ${formRt.padStart(3, '0')}`,
       });
 
       const newTicket = createdComplaint.ticketNumber || '';
@@ -825,10 +863,16 @@ export default function App() {
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > 3 * 1024 * 1024) {
+      showToast('Ukuran foto maksimal 3 MB. Silakan pilih foto yang lebih kecil.');
+      e.target.value = '';
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
         setFormPhoto(reader.result);
+        showToast(`Foto "${file.name}" berhasil dilampirkan.`);
       }
     };
     reader.readAsDataURL(file);
@@ -893,12 +937,8 @@ export default function App() {
     }
   };
 
-  // Filter Admin Table Rows
+  // Filter Admin Table Rows (controlled consistently by adminCategoryFilter, adminRtFilter, and search)
   const filteredAdminRows = complaints.filter((item) => {
-    if (adminSidebarMenu === 'rahasia' && item.category !== 'khusus_rahasia') return false;
-    if (adminSidebarMenu === 'subsidi' && item.category !== 'subsidi_minyak_tanah') return false;
-    if (adminSidebarMenu === 'darurat' && item.category !== 'musibah_darurat') return false;
-
     if (adminCategoryFilter !== 'semua' && item.category !== adminCategoryFilter) return false;
     if (adminRtFilter !== 'semua' && item.rtNumber !== adminRtFilter) return false;
 
@@ -914,6 +954,34 @@ export default function App() {
     }
     return true;
   });
+
+  // Archive PDF export filtered by selected category & period
+  const handleExportArchivePdf = () => {
+    if (!officerSession) return;
+    const filteredForArchive = complaints.filter((c) => {
+      if (archiveCategory === 'Khusus Subsidi Minyak Tanah') {
+        return c.category === 'subsidi_minyak_tanah';
+      }
+      if (archiveCategory === 'Aduan Rahasia / Sensitif') {
+        return c.category === 'khusus_rahasia';
+      }
+      return true;
+    });
+
+    if (filteredForArchive.length === 0) {
+      showToast('Belum ada data pengaduan pada kategori yang dipilih untuk diekspor ke PDF.');
+      return;
+    }
+
+    generatePeriodicArchiveReportPDF(
+      filteredForArchive,
+      `${archivePeriod} — ${archiveCategory}`,
+      officerSession.name
+    );
+    showToast(
+      `Buku Arsip Digital (${filteredForArchive.length} laporan) berhasil diunduh (.PDF).`
+    );
+  };
 
   // Determine active step index (1..4) for the vertical timeline
   const getStepProgressIndex = (status: string) => {
@@ -1804,18 +1872,39 @@ export default function App() {
 
                       {/* Upload & Submit Row */}
                       <div className="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-neutral-200">
-                        <label className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#EEEEEE] hover:bg-neutral-300 text-neutral-900 font-bold text-xs cursor-pointer transition-colors">
-                          <Upload className="w-4 h-4 text-[#E11D2E]" />
-                          <span>
-                            {formPhoto ? 'Bukti Foto Terlampir' : 'Lampirkan Foto Lapangan'}
-                          </span>
-                          <input
-                            type="file"
-                            accept="image/*"
-                            onChange={handlePhotoUpload}
-                            className="hidden"
-                          />
-                        </label>
+                        <div className="flex flex-wrap items-center gap-3">
+                          <label className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#EEEEEE] hover:bg-neutral-300 text-neutral-900 font-bold text-xs cursor-pointer transition-colors">
+                            <Upload className="w-4 h-4 text-[#E11D2E]" />
+                            <span>
+                              {formPhoto ? 'Ganti Foto Lapangan' : 'Lampirkan Foto Lapangan'}
+                            </span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              onChange={handlePhotoUpload}
+                              className="hidden"
+                            />
+                          </label>
+                          {formPhoto && (
+                            <div className="flex items-center gap-2 bg-[#F7F7F7] border border-neutral-300 px-2.5 py-1.5">
+                              <img
+                                src={formPhoto}
+                                alt="Pratinjau foto laporan"
+                                className="w-8 h-8 object-cover border border-neutral-300"
+                              />
+                              <span className="text-[11px] font-semibold text-emerald-700">
+                                Foto siap dikirim
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setFormPhoto('')}
+                                className="text-[11px] font-bold text-[#E11D2E] hover:underline cursor-pointer ml-1"
+                              >
+                                Hapus
+                              </button>
+                            </div>
+                          )}
+                        </div>
 
                         <button
                           type="submit"
@@ -1993,13 +2082,26 @@ export default function App() {
                           </div>
                         </div>
 
-                        <div className="mt-4">
-                          <span className="text-[11px] font-bold tracking-wide text-neutral-400 block mb-1">
-                            Uraian Kronologi Laporan Warga
-                          </span>
-                          <p className="text-xs sm:text-sm text-neutral-200 leading-relaxed max-w-3xl">
-                            {activeTracked.description}
-                          </p>
+                        <div className="mt-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                          <div className={activeTracked.photoDataUrl ? 'lg:col-span-8' : 'lg:col-span-12'}>
+                            <span className="text-[11px] font-bold tracking-wide text-neutral-400 block mb-1">
+                              Uraian Kronologi Laporan Warga
+                            </span>
+                            <p className="text-xs sm:text-sm text-neutral-200 leading-relaxed max-w-3xl">
+                              {activeTracked.description}
+                            </p>
+                          </div>
+                          {activeTracked.photoDataUrl && (
+                            <div className="lg:col-span-4">
+                              <EvidenceVisual
+                                photoDataUrl={activeTracked.photoDataUrl}
+                                category={activeTracked.category}
+                                title={activeTracked.title}
+                                subCategory={activeTracked.subCategory}
+                                className="h-36 w-full"
+                              />
+                            </div>
+                          )}
                         </div>
 
                         <div className="mt-5 pt-4 border-t border-neutral-700 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
@@ -2567,8 +2669,16 @@ export default function App() {
                                 key={rt}
                                 type="button"
                                 onClick={() => {
+                                  const rtToRw: Record<string, string> = {
+                                    '003': '001',
+                                    '008': '003',
+                                    '012': '004',
+                                    '015': '005',
+                                  };
                                   setSelectedQrPosRt(rt);
                                   setFormRt(rt);
+                                  if (rtToRw[rt]) setFormRw(rtToRw[rt]);
+                                  setQrSourcePost(`Barcode Pos RT ${rt}`);
                                 }}
                                 className={`px-3.5 py-1.5 text-xs font-bold transition-colors cursor-pointer ${
                                   selectedQrPosRt === rt
@@ -2599,7 +2709,21 @@ export default function App() {
                                 POS-RT{selectedQrPosRt}-FATULULI
                               </span>
                             </div>
-                            <span className="mt-3 text-[11px] text-neutral-300">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setFormRt(selectedQrPosRt);
+                                setQrSourcePost(`Barcode Pos RT ${selectedQrPosRt}`);
+                                scrollToWorkspace('buat_laporan');
+                                showToast(
+                                  `Formulir pengaduan dibuka untuk Pos RT ${selectedQrPosRt}.`
+                                );
+                              }}
+                              className="mt-3 w-full py-2 px-3 bg-[#E11D2E] hover:bg-red-700 text-white font-bold text-xs transition-colors cursor-pointer"
+                            >
+                              Lapor dari Pos RT {selectedQrPosRt}
+                            </button>
+                            <span className="mt-2 text-[11px] text-neutral-300">
                               Hotline Lurah: (0380) 821xxx • Layanan 24 Jam
                             </span>
                           </div>
@@ -3230,6 +3354,9 @@ export default function App() {
                   type="button"
                   onClick={() => {
                     setAdminSidebarMenu('dashboard');
+                    setAdminCategoryFilter('semua');
+                    setAdminRtFilter('semua');
+                    setAdminSearch('');
                   }}
                   title="Home Dashboard"
                   className="w-10 h-10 rounded-xl bg-[#E11D2E] hover:bg-red-700 text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer"
@@ -3404,6 +3531,16 @@ export default function App() {
                                   });
                                 } else if (menu.id === 'arsip') {
                                   adminArsipSectionRef.current?.scrollIntoView({
+                                    behavior: 'smooth',
+                                    block: 'start',
+                                  });
+                                } else if (menu.id === 'qr_poster') {
+                                  adminQrPosterRef.current?.scrollIntoView({
+                                    behavior: 'smooth',
+                                    block: 'start',
+                                  });
+                                } else if (menu.id === 'akun') {
+                                  adminAkunSectionRef.current?.scrollIntoView({
                                     behavior: 'smooth',
                                     block: 'start',
                                   });
@@ -3626,6 +3763,8 @@ export default function App() {
                       complaints.find((c) => c.id === selectedLetterTicketId) || complaints[0];
                     if (target) {
                       handleAdminRowAction(target);
+                    } else {
+                      showToast('Belum ada pengaduan warga untuk ditindaklanjuti.');
                     }
                   }}
                   className="bg-[#0B0B0C] hover:bg-[#262629] text-white font-extrabold text-xs px-4 py-2.5 inline-flex items-center gap-2 transition-colors cursor-pointer"
@@ -3646,6 +3785,8 @@ export default function App() {
                         officerSession.jabatan
                       );
                       showToast(`Surat Pengantar untuk #${target.ticketNumber} berhasil diunduh.`);
+                    } else {
+                      showToast('Belum ada tiket pengaduan untuk dibuatkan surat pengantar.');
                     }
                   }}
                   className="bg-[#262629] hover:bg-neutral-800 text-white font-extrabold text-xs px-4 py-2.5 inline-flex items-center gap-2 transition-colors cursor-pointer"
@@ -3655,14 +3796,7 @@ export default function App() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    generatePeriodicArchiveReportPDF(
-                      complaints,
-                      `${archivePeriod} — ${archiveCategory}`,
-                      officerSession.name
-                    );
-                    showToast('Laporan Buku Arsip Digital (.PDF) berhasil diunduh.');
-                  }}
+                  onClick={handleExportArchivePdf}
                   className="bg-[#E11D2E] hover:bg-red-700 text-white font-extrabold text-xs px-4 py-2.5 inline-flex items-center gap-2 transition-colors cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
@@ -3876,6 +4010,16 @@ export default function App() {
                           {activeAdminItem.description}
                         </p>
                       </div>
+
+                      {activeAdminItem.photoDataUrl && (
+                        <EvidenceVisual
+                          photoDataUrl={activeAdminItem.photoDataUrl}
+                          category={activeAdminItem.category}
+                          title={activeAdminItem.title}
+                          subCategory={activeAdminItem.subCategory}
+                          className="h-44 w-full"
+                        />
+                      )}
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-neutral-200 text-xs">
                         <div>
@@ -4094,7 +4238,10 @@ export default function App() {
 
             {/* Conditional Sidebar Module: Cetak Poster QR Pos RT/RW */}
             {adminSidebarMenu === 'qr_poster' && (
-              <div className="bg-white border border-neutral-300 border-t-4 border-t-[#0B0B0C] p-6 mx-8 mt-6">
+              <div
+                ref={adminQrPosterRef}
+                className="bg-white border border-neutral-300 border-t-4 border-t-[#0B0B0C] p-6 mx-8 mt-6"
+              >
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div>
                     <span className="text-[11px] font-extrabold text-[#E11D2E] uppercase tracking-wider">
@@ -4161,7 +4308,10 @@ export default function App() {
 
             {/* Conditional Sidebar Module: Manajemen Akun Pegawai / Ketua RT-RW */}
             {adminSidebarMenu === 'akun' && (
-              <div className="bg-white border border-neutral-300 border-t-4 border-t-[#E11D2E] p-6 mx-8 mt-6">
+              <div
+                ref={adminAkunSectionRef}
+                className="bg-white border border-neutral-300 border-t-4 border-t-[#E11D2E] p-6 mx-8 mt-6"
+              >
                 <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-neutral-200">
                   <div>
                     <span className="text-[11px] font-extrabold text-[#E11D2E] uppercase tracking-wider">
@@ -4269,7 +4419,16 @@ export default function App() {
 
                 <select
                   value={adminCategoryFilter}
-                  onChange={(e) => setAdminCategoryFilter(e.target.value)}
+                  onChange={(e) => {
+                    setAdminCategoryFilter(e.target.value);
+                    if (
+                      adminSidebarMenu === 'rahasia' ||
+                      adminSidebarMenu === 'subsidi' ||
+                      adminSidebarMenu === 'darurat'
+                    ) {
+                      setAdminSidebarMenu('dashboard');
+                    }
+                  }}
                   className="bg-[#F7F7F7] border border-neutral-300 px-4 py-2.5 text-xs font-medium text-neutral-800 focus:outline-none focus:border-[#E11D2E]"
                 >
                   <option value="semua">Semua Kategori Aduan</option>
@@ -4284,12 +4443,21 @@ export default function App() {
                   onChange={(e) => setAdminRtFilter(e.target.value)}
                   className="bg-[#F7F7F7] border border-neutral-300 px-4 py-2.5 text-xs font-medium text-neutral-800 focus:outline-none focus:border-[#E11D2E]"
                 >
-                  <option value="semua">Filter Wilayah RT/RW</option>
-                  <option value="003">RT 003 / RW 001</option>
-                  <option value="008">RT 008 / RW 003</option>
-                  <option value="012">RT 012 / RW 004</option>
-                  <option value="014">RT 014 / RW 005</option>
-                  <option value="015">RT 015 / RW 005</option>
+                  <option value="semua">Semua Wilayah RT/RW</option>
+                  {Array.from(
+                    new Set([
+                      ...Array.from({ length: 15 }, (_, idx) =>
+                        String(idx + 1).padStart(3, '0')
+                      ),
+                      ...complaints.map((c) => c.rtNumber),
+                    ])
+                  )
+                    .sort()
+                    .map((rt) => (
+                      <option key={rt} value={rt}>
+                        RT {rt}
+                      </option>
+                    ))}
                 </select>
               </div>
 
@@ -4523,6 +4691,7 @@ export default function App() {
 
                 <button
                   type="button"
+                  disabled={complaints.length === 0}
                   onClick={() => {
                     const target =
                       complaints.find((c) => c.id === selectedLetterTicketId) || complaints[0];
@@ -4540,7 +4709,7 @@ export default function App() {
                       );
                     }
                   }}
-                  className="mt-6 w-full bg-[#262629] hover:bg-neutral-800 text-white font-extrabold text-xs py-3.5 transition-colors cursor-pointer"
+                  className="mt-6 w-full bg-[#262629] hover:bg-neutral-800 disabled:bg-neutral-300 disabled:text-neutral-500 text-white font-extrabold text-xs py-3.5 transition-colors cursor-pointer disabled:cursor-not-allowed"
                 >
                   Generate & Unduh Surat Resmi (PDF)
                 </button>
@@ -4599,14 +4768,7 @@ export default function App() {
 
                 <button
                   type="button"
-                  onClick={() => {
-                    generatePeriodicArchiveReportPDF(
-                      complaints,
-                      `${archivePeriod} — ${archiveCategory}`,
-                      officerSession.name
-                    );
-                    showToast('Buku Arsip Digital (.PDF) berhasil diunduh.');
-                  }}
+                  onClick={handleExportArchivePdf}
                   className="mt-6 w-full bg-[#E11D2E] hover:bg-red-700 text-white font-extrabold text-xs py-3.5 transition-colors cursor-pointer"
                 >
                   Ekspor Buku Arsip Digital (.PDF)
