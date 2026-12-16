@@ -1,0 +1,51 @@
+{
+  "name": "sipemas-fatululi-desktop",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Aplikasi Desktop Windows untuk SIPEMAS Kelurahan Fatululi",
+  "author": "Kelurahan Fatululi",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^35.2.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "go.id.kupangkota.fatululi.sipemas",
+    "productName": "SIPEMAS Fatululi",
+    "directories": {
+      "output": "../release"
+    },
+    "files": [
+      "main.cjs",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "portable": {
+      "artifactName": "SIPEMAS-Fatululi-Portable.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "SIPEMAS-Fatululi-Setup.exe"
+    }
+  }
+}
